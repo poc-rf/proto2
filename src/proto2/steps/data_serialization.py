@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from pyarrow import Table
 
 
-DEFAULT_OUTPUT = Path("data/processed/data.parquet")
+DEFAULT_OUTPUT = Path("data/processed/data_serialized.parquet")
 
 
 @dataclass(frozen=True)

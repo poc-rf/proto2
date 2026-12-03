@@ -18,7 +18,7 @@ class DataSerializationTests(unittest.TestCase):
         self.workdir = Path(directory.name)
         self.raw = self.workdir / "data/raw"
         self.raw.mkdir(parents=True)
-        self.output = self.raw / "data.parquet"
+        self.output = self.raw / "custom.parquet"
 
     def csv_file(self, relative_path, content):
         path = self.raw / relative_path
@@ -41,11 +41,11 @@ class DataSerializationTests(unittest.TestCase):
         )
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        output = self.workdir / "data/processed/data.parquet"
+        output = self.workdir / "data/processed/data_serialized.parquet"
         self.assertEqual(parquet.read_table(output).to_pylist(), [
             {"recipe_id": "001", "mv_pressure": 25},
         ])
-        self.assertFalse((self.workdir / "data.parquet").exists())
+        self.assertFalse((self.workdir / "data/processed/data.parquet").exists())
 
     def test_combines_nested_csvs_without_filename_rules(self):
         self.csv_file("a zone/arbitrary.CSV", "recipe_id,lot_id,mv_pressure\n001,010,25\n")

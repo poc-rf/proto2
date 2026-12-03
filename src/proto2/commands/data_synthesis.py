@@ -2,12 +2,12 @@ from argparse import ArgumentParser, Namespace
 from pathlib import Path
 
 from proto2.commands.command import Command
-from proto2.steps.data_cv_synthesis import (
+from proto2.steps.data_synthesis import (
     DEFAULT_CV_OUTPUT,
     DEFAULT_MV_INPUT,
     CvSynthesisRequest,
     CvSynthesisResult,
-    data_cv_synthesis,
+    data_synthesis,
 )
 
 
@@ -29,10 +29,10 @@ def write_output(result: CvSynthesisResult) -> None:
 
 
 command = Command(
-    name="data_cv_synthesis",
-    pipeline=data_cv_synthesis,
+    name="data_synthesis",
+    pipeline=data_synthesis,
     configure=configure,
     read_input=read_input,
     write_output=write_output,
-    help="Synthesize LOT-level CV measurements from serialized MVs.",
+    help="Append synthetic LOT-level CVs to the serialized data.",
 )
