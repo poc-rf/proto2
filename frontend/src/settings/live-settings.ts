@@ -16,7 +16,6 @@ type ModelList = { status: "unsupported" } | { status: "supported"; models: { id
   const lookupStatus = el("model-lookup-status");
   const loading = window.recipeforgeRuntime.waitingIndicator("모델 목록을 불러오는 중");
   const feedback = el("settings-feedback");
-  const navigation = window.recipeforgeSettingsNavigation;
   let state: Settings = { providers: [], default_model: null, revision: 0 };
   let sequence = 0;
   let lookup: string | null = null;
@@ -92,7 +91,7 @@ type ModelList = { status: "unsupported" } | { status: "supported"; models: { id
       label.append(input, name);
       modelList.append(label);
     }
-    navigation.setModelsAvailable(manual || available.size > 0);
+    window.recipeforgeShowModels(manual || available.size > 0);
     updateDefault(preferred);
   }
   function addManualEntry() {
@@ -154,13 +153,14 @@ type ModelList = { status: "unsupported" } | { status: "supported"; models: { id
       const saved = await requestProviders();
       if (ticket !== sequence) return;
       state = saved;
-      const p = state.providers.at(-1);
+      const p = state.providers.find((provider) => provider.provider_id === state.default_model?.provider_id)
+        ?? state.providers.at(-1);
       el("saved-addresses").replaceChildren(
         ...state.providers.map((item) => new Option(item.base_url, item.base_url)),
       );
       edit(p);
       publishModels();
-      report("");
+      if (p) await load();
     } catch (e) {
       if (ticket === sequence) report(requestFailure(e).message);
     }
@@ -209,14 +209,16 @@ type ModelList = { status: "unsupported" } | { status: "supported"; models: { id
       if (ticket !== sequence) return;
       const saved = state.providers.find((p) => p.type === endpoint.type && p.base_url === endpoint.base_url);
       const hasDraft = !el("models").hidden;
-      const enabled = hasDraft ? checked() : saved?.enabled_models || [];
+      const firstModel = result.status === "supported" ? result.models[0]?.id : undefined;
+      const initialize = state.revision === 0 && saved?.provider_id === "llama-app" && !state.default_model;
+      const enabled = initialize && firstModel ? [firstModel] : hasDraft ? checked() : saved?.enabled_models || [];
       const preferred = hasDraft ? defaultInput.value : state.default_model?.model_id;
       if (result.status === "unsupported") {
         drawModels(hasDraft ? listedModels() : enabled, enabled, preferred, true);
         addManualEntry();
         report("");
         lookupStatus.textContent =
-          "제공자가 목록 조회를 지원하지 않습니다. 모델 관리에서 모델 ID를 입력하세요.";
+          "제공자가 목록 조회를 지원하지 않습니다. 아래에서 모델 ID를 직접 입력하세요.";
       } else {
         drawModels(
           result.models.map((m) => m.id),
@@ -228,16 +230,15 @@ type ModelList = { status: "unsupported" } | { status: "supported"; models: { id
           ? `모델 ${result.models.length}개를 불러왔습니다.`
           : "연결됐지만 제공자가 반환한 모델이 없습니다.";
       }
-      if (connectionEdited) {
+      if (connectionEdited || (initialize && firstModel)) {
         connectionEdited = false;
-        queueSave(true);
+        queueSave(!(initialize && firstModel));
       }
     } catch (e) {
       if (ticket !== sequence) return;
       if (endpoint.type === "inhouse" && requestFailure(e).code === "provider_auth_failed") {
         el("auth-field").hidden = false;
         if (!el("settings").hidden) {
-          navigation.showServer();
           el("auth-ref").focus();
         }
       }

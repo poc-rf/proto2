@@ -7,7 +7,7 @@ import type { PreviewSettings, PreviewModelChange } from "./contracts";
 
   let savedSettings: PreviewSettings = {
     provider: "local",
-    address: "http://127.0.0.1:8080/v1",
+    address: byId("address").placeholder,
     models: ["demo-chat", "demo-small"],
     base: "demo-chat",
   };
@@ -21,23 +21,22 @@ import type { PreviewSettings, PreviewModelChange } from "./contracts";
     if (selected.includes(preferred)) byId("default-model").value = preferred;
     byId("default-model").disabled = !selected.length;
   }
-  const settingsNavigation = window.recipeforgeSettingsNavigation;
   let demoLookupTimer: number | undefined;
   function openSettings() {
     clearTimeout(demoLookupTimer);
     byId("model-lookup-status").textContent = "";
-    byId("settings-feedback").textContent = "";
+    byId("settings-feedback").hidden = true;
     byId("address").value = savedSettings.address;
     checks.forEach((input) => {
       input.checked = savedSettings.models.includes(input.value);
     });
-    settingsNavigation.setModelsAvailable(true);
+    window.recipeforgeShowModels(true);
     updateDefault(savedSettings.base);
   }
   byId("address").oninput = () => {
-    settingsNavigation.setModelsAvailable(false);
+    window.recipeforgeShowModels(false);
     byId("model-lookup-status").textContent = "";
-    byId("settings-feedback").textContent = "";
+    byId("settings-feedback").hidden = true;
     clearTimeout(demoLookupTimer);
     demoLookupTimer = window.setTimeout(() => {
       if (!byId("settings").hidden && byId("address").validity.valid) loadDemoModels();
@@ -52,7 +51,7 @@ import type { PreviewSettings, PreviewModelChange } from "./contracts";
       checks.forEach((input) => {
         input.checked = sameProvider && savedSettings.models.includes(input.value);
       });
-      settingsNavigation.setModelsAvailable(true);
+      window.recipeforgeShowModels(true);
       updateDefault(sameProvider ? savedSettings.base : "");
       if (!sameProvider) savePreviewSettings();
     }
@@ -79,6 +78,7 @@ import type { PreviewSettings, PreviewModelChange } from "./contracts";
       new CustomEvent<PreviewModelChange>("recipeforge:preview-models", { detail: { providerChanged } }),
     );
     byId("settings-feedback").textContent = "이 탭에 자동 적용됨";
+    byId("settings-feedback").hidden = false;
   }
   window.recipeforgeSettings = {
     current: () => savedSettings,

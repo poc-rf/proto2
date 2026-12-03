@@ -1,3 +1,4 @@
+import os
 import json
 import tempfile
 import unittest
@@ -174,3 +175,23 @@ class RecommendationVerificationTests(unittest.TestCase):
         report = validate(snapshot, seed, evidence, [], 0.45, 0.003)["modules"]
         self.assertEqual(report["physics_round_trip"]["status"], "fail")
         self.assertEqual(report["conformal"]["status"], "not_evaluated")
+
+
+class ModelSettingsDefaultsTests(unittest.TestCase):
+    def test_fresh_settings_uses_local_llama_app_and_preserves_operator_override(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with TestClient(create_app(directory, directory, directory / "workspace.sqlite3")) as client:
+            with patch.dict(os.environ, {"PROTO2_RESPONSES_BASE_URL": "", "PROTO2_AGENT_MODEL": ""}):
+                initial = client.get("/api/settings/providers").json()
+                self.assertEqual(initial["providers"], [{
+                    "provider_id": "llama-app", "type": "local", "protocol": "openai_compatible",
+                    "base_url": "http://127.0.0.1:9931/v1", "auth_ref": None, "enabled_models": [],
+                }])
+                self.assertIsNone(initial["default_model"])
+
+            with patch.dict(os.environ, {
+                "PROTO2_RESPONSES_BASE_URL": "http://127.0.0.1:8080/v1", "PROTO2_AGENT_MODEL": "custom",
+            }):
+                configured = client.get("/api/settings/providers").json()
+                self.assertEqual(configured["providers"][0]["base_url"], "http://127.0.0.1:8080/v1")
+                self.assertEqual(configured["default_model"]["model_id"], "custom")

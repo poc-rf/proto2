@@ -64,7 +64,13 @@ test("the static preview preserves the workspace flow and gallery without an API
   }
   await page.setViewportSize({ width: 1440, height: 800 });
   await page.getByRole("button", { name: "모델 설정", exact: true }).click();
-  assert.equal(await page.getByRole("tab", { name: "서버 연결", exact: true }).isVisible(), true);
+  assert.equal(await page.getByRole("heading", { name: "모델 서버" }).isVisible(), true);
+  assert.equal(await page.getByRole("heading", { name: "모델 선택" }).isVisible(), true);
+  assert.equal(await page.getByLabel("API 주소").inputValue(), "http://127.0.0.1:9931/v1");
+  assert.equal(await page.getByLabel("기본 모델", { exact: true }).inputValue(), "demo-chat");
+  await page.getByLabel("기본 모델", { exact: true }).selectOption("demo-small");
+  assert.equal(await page.getByRole("status").getByText("이 탭에 자동 적용됨").isVisible(), true);
+  assert.equal(await page.getByRole("tablist", { name: "설정 메뉴" }).count(), 0);
 
   await page.setViewportSize({ width: 390, height: 800 });
   await page.getByRole("button", { name: "레시피 평가표", exact: true }).click();

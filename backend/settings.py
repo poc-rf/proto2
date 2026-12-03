@@ -2,11 +2,14 @@
 
 import os
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.adapters.responses import configured_provider
 from backend.errors import WorkspaceError
+
+LLAMA_APP_URL = "http://127.0.0.1:9931/v1"
 
 
 class Endpoint(BaseModel):
@@ -39,13 +42,16 @@ def get_settings(records) -> dict:
     if saved is not None:
         return saved
     model = os.getenv("PROTO2_AGENT_MODEL")
-    base = os.getenv("PROTO2_RESPONSES_BASE_URL", "https://api.openai.com/v1")
+    configured_base = os.getenv("PROTO2_RESPONSES_BASE_URL")
+    base = (configured_base or ("https://api.openai.com/v1" if model else LLAMA_APP_URL)).rstrip("/")
+    provider_id = "llama-app" if base == LLAMA_APP_URL else "configured"
+    provider_type = "local" if urlsplit(base).hostname in {"localhost", "127.0.0.1", "::1"} else "inhouse"
     return {
         "providers": [{
-            "provider_id": "configured", "type": "inhouse", "base_url": base,
-            "protocol": "openai_compatible", "auth_ref": None, "enabled_models": [model],
-        }] if model else [],
-        "default_model": {"provider_id": "configured", "model_id": model} if model else None,
+            "provider_id": provider_id, "type": provider_type, "base_url": base,
+            "protocol": "openai_compatible", "auth_ref": None, "enabled_models": [model] if model else [],
+        }],
+        "default_model": {"provider_id": provider_id, "model_id": model} if model else None,
         "revision": 0,
     }
 

@@ -26,8 +26,6 @@
     <symbol id="icon-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="icon-send" viewBox="0 0 16 16"><path d="M8 14V2m-5 5 5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="icon-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
-    <symbol id="icon-server" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.65"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7.5h3M7 17h3" stroke-linecap="round"/></g></symbol>
-    <symbol id="icon-models" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/></g></symbol>
     <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="icon-conversation" viewBox="0 0 18 18"><path d="M2 2h14v10H8l-4 4v-4H2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="icon-apps" viewBox="0 0 18 18"><g fill="currentColor"><circle cx="4.25" cy="4.25" r="1.4"/><circle cx="9" cy="4.25" r="1.4"/><circle cx="13.75" cy="4.25" r="1.4"/><circle cx="4.25" cy="9" r="1.4"/><circle cx="9" cy="9" r="1.4"/><circle cx="13.75" cy="9" r="1.4"/><circle cx="4.25" cy="13.75" r="1.4"/><circle cx="9" cy="13.75" r="1.4"/><circle cx="13.75" cy="13.75" r="1.4"/></g></symbol>
@@ -219,61 +217,57 @@
       </aside>
     </div>
     <main id="settings" aria-labelledby="settings-heading" hidden>
-      <aside class="side-panel settings-sidebar" id="settings-panel" data-side="left" aria-labelledby="settings-heading">
-        <header class="side-panel-header">
-          <h1 class="panel-title" id="settings-heading" tabindex="-1">설정</h1>
-        </header>
-        <div id="settings-tabs" class="side-panel-content" role="tablist" aria-label="설정 메뉴" aria-orientation="vertical">
-          <button type="button" role="tab" id="settings-tab-server" aria-selected="true" aria-controls="settings-page-server" title="서버 연결">
-            <svg aria-hidden="true"><use href="#icon-server"/></svg><span class="settings-nav-label">서버 연결</span>
-          </button>
-          <button type="button" role="tab" id="settings-tab-models" aria-selected="false" tabindex="-1" aria-controls="settings-page-models" title="모델 관리">
-            <svg aria-hidden="true"><use href="#icon-models"/></svg><span class="settings-nav-label">모델 관리</span>
-          </button>
-        </div>
-      </aside>
-      <form id="settings-form">
-        <section id="settings-page-server" class="settings-page" role="tabpanel" aria-labelledby="settings-tab-server">
-          <header class="workspace-header"><h2 class="panel-title">서버 연결</h2></header>
-          <div class="settings-field">
-            <label for="address">모델 서버 주소</label>
-            <input type="url" id="address" list="saved-addresses" aria-describedby="address-hint" placeholder="http://127.0.0.1:9931/v1" spellcheck="false" required>
-            <datalist id="saved-addresses"></datalist>
-            <p id="address-hint">API 기본 경로까지 입력하세요.</p>
-            <div class="settings-controls">
-              <button class="plain" type="button" id="load-models">모델 불러오기</button>
-              <div class="model-lookup">
-                <span id="model-lookup-status" role="status"></span>
-                <button class="settings-link" type="button" id="settings-go-models" hidden>모델 선택하기<svg aria-hidden="true"><use href="#icon-arrow"/></svg></button>
+      <header class="workspace-header"><h1 class="panel-title" id="settings-heading" tabindex="-1">모델 설정</h1></header>
+      <form id="settings-form" class="settings-layout">
+        <section class="settings-group" aria-labelledby="provider-heading">
+          <h2 id="provider-heading">모델 서버</h2>
+          <div class="settings-row">
+            <div class="settings-label">
+              <label for="address">API 주소</label>
+              <p id="address-hint">로컬 llama 앱이 기본 제공자입니다.</p>
+            </div>
+            <div class="settings-value">
+              <div class="settings-controls">
+                <input type="url" id="address" list="saved-addresses" aria-describedby="address-hint model-lookup-status" placeholder="http://127.0.0.1:9931/v1" spellcheck="false" required>
+                <button class="plain" type="button" id="load-models">모델 불러오기</button>
               </div>
+              <datalist id="saved-addresses"></datalist>
+              <p id="model-lookup-status" role="status"></p>
             </div>
           </div>
-          <div class="settings-field" id="auth-field" hidden>
-            <label for="auth-ref">인증 별칭</label><input type="text" id="auth-ref" autocomplete="off" spellcheck="false">
+          <div class="settings-row" id="auth-field" hidden>
+            <div class="settings-label"><label for="auth-ref">인증 별칭</label></div>
+            <div class="settings-value"><input type="text" id="auth-ref" autocomplete="off" spellcheck="false"></div>
           </div>
         </section>
-        <section id="settings-page-models" class="settings-page" role="tabpanel" aria-labelledby="settings-tab-models" hidden>
-          <header class="workspace-header"><h2 class="panel-title">모델 관리</h2></header>
-          <div id="settings-models-empty">
-            <p>사용할 모델을 선택하려면 서버에서 목록을 불러오세요.</p>
-            <button class="settings-link" type="button" id="settings-go-server">서버 연결로 이동<svg aria-hidden="true"><use href="#icon-arrow"/></svg></button>
-          </div>
+        <section class="settings-group" aria-labelledby="models-heading">
+          <h2 id="models-heading">모델 선택</h2>
+          <p id="settings-models-empty">사용할 모델을 선택하려면 서버에서 목록을 불러오세요.</p>
           <div id="models" hidden>
-            <div class="settings-field">
-              <h3 id="models-label">활성 모델</h3>
-              <div id="model-options" role="group" aria-labelledby="models-label">
-                <label class="check"><input type="checkbox" name="model" value="demo-chat"><span class="settings-model-name">demo-chat</span></label>
-                <label class="check"><input type="checkbox" name="model" value="demo-small"><span class="settings-model-name">demo-small</span></label>
+            <div class="settings-row">
+              <div class="settings-label">
+                <h3 id="models-label">활성 모델</h3>
+                <p>대화에서 선택할 수 있는 모델입니다.</p>
+              </div>
+              <div class="settings-value">
+                <div id="model-options" role="group" aria-labelledby="models-label">
+                  <label class="check"><input type="checkbox" name="model" value="demo-chat"><span class="settings-model-name">demo-chat</span></label>
+                  <label class="check"><input type="checkbox" name="model" value="demo-small"><span class="settings-model-name">demo-small</span></label>
+                </div>
               </div>
             </div>
-            <div class="settings-field">
-              <label for="default-model">기본 모델</label>
-              <select id="default-model" aria-describedby="default-model-hint"></select>
-              <p id="default-model-hint">새 대화에서 처음 사용할 모델입니다.</p>
+            <div class="settings-row">
+              <div class="settings-label">
+                <label for="default-model">기본 모델</label>
+                <p id="default-model-hint">새 대화에서 처음 사용할 모델입니다.</p>
+              </div>
+              <div class="settings-value">
+                <select id="default-model" aria-describedby="default-model-hint"></select>
+              </div>
             </div>
           </div>
         </section>
-        <p id="settings-feedback" role="status"></p>
+        <p id="settings-feedback" role="status" hidden></p>
       </form>
     </main>
   </div>
@@ -287,7 +281,7 @@
   <script src="workspace/evaluation/evaluation-sheet.js"></script>
   <script src="workspace/evaluation/dataset-view.js"></script>
   <script src="shared/side-panel.js"></script>
-  <script src="settings/settings-navigation.js"></script>
+  <script src="settings/model-availability.js"></script>
   <script src="workspace/validation/report.js"></script>
   <script src="workspace/dashboard/validation-summary.js"></script>
   <script src="workspace/dashboard/result-analysis.js"></script>

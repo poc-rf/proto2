@@ -121,7 +121,7 @@ function syncPage() {
   agentToggle.hidden = !inWorkspace || window.recipeforgeRuntime.datasetView;
   document.querySelector<HTMLAnchorElement>(".skip")!.href = "#" + page;
   if (page === "settings") {
-    window.recipeforgeSettingsNavigation.enter();
+    pages.settings.heading.focus({ preventScroll: true });
     window.recipeforgeSettings?.open();
   } else {
     if (isRunView) window.recipeforgeConversationRecommendation.open(page);

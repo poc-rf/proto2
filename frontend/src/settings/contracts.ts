@@ -53,10 +53,6 @@ declare global {
   }
   interface Window {
     recipeforgeSettings: SettingsPage;
-    recipeforgeSettingsNavigation: {
-      enter(): void;
-      showServer(): void;
-      setModelsAvailable(available: boolean): void;
-    };
+    recipeforgeShowModels(available: boolean): void;
   }
 }
