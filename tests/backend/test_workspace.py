@@ -81,6 +81,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(provider.call_count, 2)
         second = provider.call_args.args[0]
         self.assertFalse(second["store"])
+        self.assertEqual(second["tools"], definitions)
         result_item = second["input"][-1]
         self.assertEqual(result_item["type"], "function_call_output")
         self.assertEqual(result_item["call_id"], "call-1")

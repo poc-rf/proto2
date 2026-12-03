@@ -1,9 +1,12 @@
-"""Read-only Open Responses tool definitions and their dataset implementations."""
+"""The model-visible Open Responses tool registry and its server-side handlers."""
 
-from dataclasses import dataclass
-from typing import Callable, Literal
+from dataclasses import dataclass, field
+from typing import Callable, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from backend.agent.comparisons import ComparisonWorkflow
+from backend.errors import missing_recipe
 
 
 class ToolArguments(BaseModel):
@@ -30,12 +33,33 @@ class RecommendationArguments(ToolArguments):
     test_recipe_id: str | None
 
 
+class CompareArguments(ToolArguments):
+    recipe_ids: list[str] = Field(min_length=1, max_length=8)
+
+
+class GoalArguments(ToolArguments):
+    prompt: str = Field(min_length=1, max_length=240)
+
+
+@dataclass
+class ToolContext:
+    workflow: ComparisonWorkflow
+    conversation_id: str
+    request_id: str
+    question: str
+    comparisons: list[dict] = field(default_factory=list)
+    questions: list[str] = field(default_factory=list)
+
+
+Arguments = TypeVar("Arguments", bound=ToolArguments)
+
+
 @dataclass(frozen=True)
-class FunctionTool:
+class FunctionTool(Generic[Arguments]):
     name: str
     description: str
-    arguments: type[ToolArguments]
-    run: Callable[[ToolArguments], dict]
+    arguments: type[Arguments]
+    run: Callable[[ToolContext, Arguments], dict]
 
     def definition(self) -> dict:
         parameters = self.arguments.model_json_schema()
@@ -48,17 +72,88 @@ class FunctionTool:
             "strict": True,
         }
 
-    def execute(self, arguments: str) -> dict:
+    def execute(self, context: ToolContext, arguments: str) -> dict:
         try:
-            return self.run(self.arguments.model_validate_json(arguments))
+            return self.run(context, self.arguments.model_validate_json(arguments))
         except (ValidationError, ValueError, FileNotFoundError) as error:
             return {"error": str(error)[:500]}
 
 
-class CompareArguments(ToolArguments):
-    recipe_ids: list[str] = Field(min_length=1, max_length=8)
+def ask_recipe_goal(context: ToolContext, args: GoalArguments) -> dict:
+    context.questions.append(args.prompt)
+    return {"status": "awaiting_user", "prompt": args.prompt}
 
 
+def dataset_summary(context: ToolContext, args: DatasetArguments) -> dict:
+    refs = context.workflow.data.recipe_refs(args.split)
+    return {"split": args.split, "recipe_count": len(refs), "recipes": refs[:50]}
 
-class GoalArguments(ToolArguments):
-    prompt: str = Field(min_length=1, max_length=240)
+
+def search_parameters(context: ToolContext, args: ParameterArguments) -> dict:
+    query = args.query.casefold().strip()
+    if not query:
+        raise ValueError("검색할 파라미터 이름을 입력하세요.")
+    matches = [
+        name for name in context.workflow.data.names(args.split)
+        if name.startswith(("mv_", "cv_")) and query in name.casefold()
+    ]
+    return {"matches": matches[:40], "total": len(matches)}
+
+
+def recipe_history(context: ToolContext, args: HistoryArguments) -> dict:
+    names = list(dict.fromkeys(args.parameters))
+    if any(not name.startswith(("mv_", "cv_")) for name in names):
+        raise ValueError("파라미터는 mv_ 또는 cv_ 이름이어야 합니다.")
+    lots = context.workflow.data.history(args.split, args.recipe_id, names)
+    return {"split": args.split, "recipe_id": args.recipe_id, "lots": lots}
+
+
+def rank_recipes(context: ToolContext, args: RecommendationArguments) -> dict:
+    result = context.workflow.rank(
+        context.conversation_id, context.request_id, args.target, args.tolerance, args.test_recipe_id,
+        context.question,
+    )
+    context.comparisons.append(result)
+    return {"comparison_id": result["comparison_id"], "scores": result["scores"][:8], "unit": "normalized"}
+
+
+def compare_train_recipes(context: ToolContext, args: CompareArguments) -> dict:
+    train = {ref["recipe_id"]: ref for ref in context.workflow.data.recipe_refs("train")}
+    if not set(args.recipe_ids) <= train.keys():
+        raise missing_recipe()
+    recipes = [train[recipe_id] for recipe_id in dict.fromkeys(args.recipe_ids)]
+    result = context.workflow.manual(context.conversation_id, context.request_id, recipes)
+    context.comparisons.append(result)
+    return {"comparison_id": result["comparison_id"], "recipes": recipes}
+
+
+TOOLS = (
+    FunctionTool(
+        "ask_recipe_goal", "Ask the user for a normalized [0, 1] CV target when missing.",
+        GoalArguments, ask_recipe_goal,
+    ),
+    FunctionTool(
+        "dataset_summary", "List IDs and count recipes in Train or Test.", DatasetArguments, dataset_summary,
+    ),
+    FunctionTool(
+        "search_parameters", "Find recorded MV or synthetic CV field names by substring.",
+        ParameterArguments, search_parameters,
+    ),
+    FunctionTool(
+        "recipe_history", "Read selected parameters for the four LOTs of a Train recipe.",
+        HistoryArguments, recipe_history,
+    ),
+    FunctionTool(
+        "rank_recipes",
+        "Rank Train lot4 seeds for a normalized synthetic linewidth target. GP-BO starts after seed selection.",
+        RecommendationArguments, rank_recipes,
+    ),
+    FunctionTool(
+        "compare_train_recipes", "Open the evaluation grid with up to eight Train recipe lot4 records.",
+        CompareArguments, compare_train_recipes,
+    ),
+)
+
+
+def tool_definitions() -> list[dict]:
+    return [tool.definition() for tool in TOOLS]

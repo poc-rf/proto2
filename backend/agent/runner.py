@@ -4,7 +4,7 @@ import json
 from typing import Callable
 
 from backend.errors import ProviderError
-from backend.agent.tools import FunctionTool
+from backend.agent.tools import TOOLS, ToolContext, tool_definitions
 
 
 def message_content(item: dict) -> list:
@@ -18,10 +18,10 @@ def respond(
     create_response: Callable[[dict], dict],
     model: str,
     messages: list[dict],
-    tools: tuple[FunctionTool, ...],
+    tools: ToolContext,
     instructions: str,
 ) -> str:
-    registry = {tool.name: tool for tool in tools}
+    registry = {tool.name: tool for tool in TOOLS}
     context = list(messages)
     calls_made = 0
     seen_calls = set()
@@ -30,7 +30,7 @@ def respond(
             "model": model,
             "instructions": instructions,
             "input": list(context),
-            "tools": [tool.definition() for tool in tools],
+            "tools": tool_definitions(),
             "tool_choice": "auto",
             "parallel_tool_calls": False,
             "stream": False,
@@ -57,6 +57,7 @@ def respond(
         if calls_made > 5:
             break
         # Replay usable items with each tool result in the same request; response storage is disabled.
+        outputs = []
         for call in calls:
             name, call_id, arguments = (call.get(field) for field in ("name", "call_id", "arguments"))
             if not all(isinstance(value, str) for value in (name, call_id, arguments)) or call_id in seen_calls:
@@ -64,10 +65,11 @@ def respond(
             seen_calls.add(call_id)
             context.append({"type": "function_call", "name": name, "call_id": call_id, "arguments": arguments})
             tool = registry.get(name)
-            output = tool.execute(arguments) if tool else {"error": "Unknown function"}
-            context.append({
+            output = tool.execute(tools, arguments) if tool else {"error": "Unknown function"}
+            outputs.append({
                 "type": "function_call_output",
                 "call_id": call_id,
                 "output": json.dumps(output, ensure_ascii=False, allow_nan=False),
             })
+        context.extend(outputs)
     raise ProviderError()

@@ -23,3 +23,19 @@ FastAPI 작업실은 모델 제공자의 `POST /responses`를 호출한다. `GET
 작업실은 도구 호출 왕복에 비스트리밍 JSON과 `store: false`를 사용한다. 서버는 호출 문맥을 이어 보내며 대화 기록은 로컬에서 저장한다. [프로젝트 실행과 HTTP 경로](backend.md)
 
 공급자의 전체 호환성을 확인할 때에는 [공식 적합성 테스트](https://www.openresponses.org/compliance)를 사용한다.
+
+
+## 도구 위치와 등록 방법
+
+도구 목록은 [백엔드 도구 레지스트리](../backend/agent/tools.py)의 `TOOLS`에서 관리한다. 각 등록 항목에는 모델에 공개할 이름·설명, Pydantic 입력 모델, 실제 서버 핸들러가 들어 있다. `GET /api/agent/tools`와 모델 요청의 `tools` 배열은 이 레지스트리에서 생성한다.
+
+| 도구 | 입력과 역할 |
+| --- | --- |
+| `ask_recipe_goal` | 합성 CV 목표가 빠지면 작업실에 질문을 표시한다. |
+| `dataset_summary` | 지정한 Train 또는 Test의 레시피 ID와 개수를 조회한다. |
+| `search_parameters` | 지정한 분할에서 MV·CV 이름을 검색한다. |
+| `recipe_history` | Train 레시피의 LOT 이력에서 요청한 파라미터만 조회한다. |
+| `rank_recipes` | 합성 CV 목표·허용오차로 Train 후보를 정렬한다. 시작 후보를 선택하면 서버에서 GP-BO를 실행한다. |
+| `compare_train_recipes` | Train 레시피의 최종 LOT를 평가표에 표시한다. |
+
+새 도구는 `tools.py`에서 입력 모델과 핸들러를 만들고 `TOOLS`에 등록한다. 서버가 `ToolContext`를 연결하므로 모델은 파일 경로나 대화 ID를 도구 인자로 지정할 필요가 없다. [실행 루프](../backend/agent/runner.py)는 `function_call.arguments`를 등록한 스키마로 검증하고, 해당 `call_id`를 유지한 `function_call_output`을 다음 요청으로 돌려보낸다. 추천 확정과 Test 이력 평가는 작업실의 별도 API에서 처리한다.

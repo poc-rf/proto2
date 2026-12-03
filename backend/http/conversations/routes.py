@@ -5,7 +5,8 @@ from uuid import uuid4
 from fastapi import APIRouter
 
 from backend.agent.comparisons import ComparisonWorkflow
-from backend.agent.dialogue import fixed_selection, run_tools, send
+from backend.agent.dialogue import fixed_selection, send
+from backend.agent.tools import tool_definitions
 from backend.adapters.storage import Store
 from backend.http.conversations.presentation import present
 from backend.settings import select_provider
@@ -16,9 +17,8 @@ def routes(store: Store, workflow: ComparisonWorkflow) -> APIRouter:
     router = APIRouter(prefix="/api")
 
     @router.get("/agent/tools")
-    def tool_definitions() -> dict:
-        tools, _, _ = run_tools(workflow, "", "", "")
-        return {"tools": [tool.definition() for tool in tools]}
+    def list_tools() -> dict:
+        return {"tools": tool_definitions()}
 
     @router.get("/conversations")
     def list_conversations(history_only: bool = False) -> dict:
