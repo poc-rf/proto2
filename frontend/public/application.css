@@ -56,11 +56,48 @@ dialog::backdrop { background: rgb(27 40 60 / 36%); }
 }
 
 #datasets { grid-area: 2 / 2; display: flex; flex-direction: column; isolation: isolate; }
-#evaluation-dataset-controls { display: inline-flex; align-items: center; gap: 6px; }
-#evaluation-dataset { max-width: 100%; }
 #datasets .eval { min-width: 0; }
-#datasets .eval col:first-child { width: 260px; }
+#datasets .eval col:first-child { width: min(260px, 48vw); }
+#dataset-table[data-parameters-only] { min-width: 0; }
+.dataset-controls {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 350px) auto auto;
+  align-items: end;
+  justify-content: start;
+  gap: 8px 12px;
+  padding: 8px var(--page-gutter);
+  border-bottom: 1px solid var(--line);
+}
+.dataset-search { position: relative; display: grid; gap: 3px; min-width: 0; }
+.dataset-search label { font-weight: 600; }
+#dataset-status { align-self: end; padding-block: 6px; overflow-wrap: anywhere; }
+#dataset-recipe-results {
+  position: absolute; z-index: 5; top: 100%; width: 100%; max-height: min(240px, 40vh);
+  overflow: auto; list-style: none; margin: 3px 0 0; padding: 4px;
+  border: 1px solid var(--control); border-radius: var(--control-radius); background: var(--paper);
+  box-shadow: 0 6px 18px #273b591c;
+}
+.dataset-search:not(:focus-within) #dataset-recipe-results { visibility: hidden; }
+#dataset-recipe-results li { padding: 3px; }
+#dataset-recipe-results button {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 7px;
+  width: 100%; padding: 6px; border: 0; border-radius: var(--control-radius);
+  color: var(--ink); background: transparent; text-align: start; overflow-wrap: anywhere;
+}
+#dataset-recipe-results button:hover:enabled { background: var(--selected); }
+.dataset-split-tag { color: var(--action-hover); background: var(--selected); padding: 1px 5px; border-radius: 3px; }
+#dataset-added-recipes {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 6px;
+  list-style: none; margin: 0; padding: 0;
+}
+#dataset-added-recipes li {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; overflow-wrap: anywhere;
+  padding: 1px 4px 1px 7px; border: 1px solid var(--line); border-radius: var(--control-radius);
+}
+#dataset-added-recipes button { border: 0; background: transparent; color: var(--muted); font-size: 16px; }
 @media (max-width: 600px) {
-  #datasets .eval col:first-child { width: 148px; }
-  #dataset-status { flex-basis: 100%; }
+  .dataset-controls { grid-template-columns: minmax(0, 1fr) auto; }
+  .dataset-search { grid-column: 1 / -1; }
+  #dataset-status { padding-block: 0; }
 }

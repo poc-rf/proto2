@@ -52,10 +52,13 @@ export interface PageElements {
   "dashboard-tab-overview": "button";
   "dashboard-validation-heading": "h2";
   "dashboard-validation-panels": "div";
+  "dataset-added-recipes": "ul";
   "dataset-link": "button";
   "dataset-page-heading": "h1";
+  "dataset-recipe-results": "ul";
+  "dataset-recipe-search": "input";
   "dataset-retry": "button";
-  "dataset-status": "span";
+  "dataset-status": "p";
   "dataset-table": "table";
   "dataset-test": "select";
   "dataset-train": "select";
@@ -69,8 +72,6 @@ export interface PageElements {
   "draft-references": "div";
   "empty-grid": "tbody";
   "evaluate": "section";
-  "evaluation-dataset": "select";
-  "evaluation-dataset-controls": "label";
   "example-description": "span";
   "filter": "input";
   "filter-empty": "tbody";

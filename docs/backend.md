@@ -1,6 +1,6 @@
 # RecipeForge 백엔드
 
-FastAPI의 조립 진입점은 `backend.app:app`이다. `/`에 접속하면 `/workspace`로 이동한다. 작업실 왼쪽 메뉴의 **데이터셋**에서 고정 Train·Test 파일을 확인한다.
+FastAPI의 조립 진입점은 `backend.app:app`이다. `/`에 접속하면 `/workspace`로 이동한다. 작업실 왼쪽 메뉴의 **데이터셋**에서 Train·Test 레시피를 한 번에 검색하고, 결과를 눌러 해당 레시피의 LOT 컬럼을 추가한다. 첫 화면에는 파라미터 목록만 표시한다.
 
 | 경로 | 책임 |
 | --- | --- |
@@ -25,7 +25,7 @@ Train·Test는 `data/processed`에 둔다. 대화, 비교, 모델 설정은 `.pr
 
 | 기능 | 경로 |
 | --- | --- |
-| 고정 파일 평가표·레시피·컴포넌트 갤러리 | `/api/datasets/{split}`, `/api/scenarios`, `/api/recipes`, `/api/ui-library` |
+| 고정 파일 평가표·레시피·컴포넌트 갤러리 | `/api/datasets/{split}/catalog`, `/api/datasets/{split}?recipe_id=…`, `/api/scenarios`, `/api/recipes`, `/api/ui-library` |
 | 대화, 이력 복원, 메시지, 취소 | `/api/conversations`, `/api/conversations/{id}`, `/messages`, `/messages/cancel` |
 | 모델 설정과 검색 | `/api/settings/providers`, `/api/settings/providers/models` |
 | 비교·후보 선택·확정·평가·출처 | `/api/comparisons/{id}`, `/candidate`, `/confirmation`, `/evaluation`, `/details/sources`, `/source-record` |

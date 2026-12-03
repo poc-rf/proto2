@@ -210,16 +210,17 @@
     <main id="datasets" tabindex="-1" aria-labelledby="dataset-page-heading" hidden>
       <header class="workspace-header">
         <h1 class="panel-title" id="dataset-page-heading" tabindex="-1">데이터셋</h1>
-        <label id="evaluation-dataset-controls" class="context">
-          분할
-          <select id="evaluation-dataset">
-            <option value="train">data_train.parquet</option>
-            <option value="test">data_test.parquet</option>
-          </select>
-        </label>
-        <span id="dataset-status" class="context" role="status"></span>
-        <button id="dataset-retry" class="plain" type="button" hidden>다시 불러오기</button>
       </header>
+      <section class="dataset-controls" aria-label="데이터셋 컬럼 관리">
+        <div class="dataset-search">
+          <label for="dataset-recipe-search">레시피 검색</label>
+          <input id="dataset-recipe-search" type="search" placeholder="Train·Test 레시피 이름" autocomplete="off" aria-controls="dataset-recipe-results" disabled>
+          <ul id="dataset-recipe-results" aria-label="레시피 검색 결과" hidden></ul>
+        </div>
+        <p id="dataset-status" class="context" role="status"></p>
+        <button id="dataset-retry" class="plain" type="button" hidden>다시 불러오기</button>
+        <ul id="dataset-added-recipes" aria-label="추가한 레시피" hidden></ul>
+      </section>
       <div class="eval grid-wrap" role="region" tabindex="0" aria-label="데이터셋 파라미터 스크롤 영역">
         <table id="dataset-table" class="evaluation-sheet" aria-label="데이터셋 LOT별 파라미터">
           <colgroup><col></colgroup>
