@@ -1,3 +1,8 @@
 /data/raw/**/*.[cC][sS][vV]
 /data.parquet
 /data/processed/**/*.parquet
+
+/frontend/node_modules/
+/frontend/**/*.tsbuildinfo
+/frontend/playwright-report/
+/frontend/test-results/
