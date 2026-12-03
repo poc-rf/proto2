@@ -1,5 +1,5 @@
 import { byId } from "./shared/dom";
-type Page = "dashboard" | "work" | "validation" | "settings";
+type Page = keyof typeof pages;
 let currentPage: Page | null = null;
 const agentDrawer = byId("agent-drawer");
 const agentToggle = byId("agent-toggle");
@@ -92,22 +92,20 @@ const pages = {
   dashboard: { button: byId("dashboard-link"), heading: byId("dashboard-heading") },
   validation: { button: byId("validation-link"), heading: byId("validation-heading") },
   settings: { button: gear, heading: byId("settings-heading") },
+  datasets: { button: byId("dataset-link"), heading: byId("dataset-page-heading") },
 };
 function syncPage() {
   const hash = location.hash.slice(1);
-  const page: Page =
-    !window.recipeforgeRuntime.datasetView &&
-    (hash === "dashboard" || hash === "validation" || hash === "settings")
-      ? hash
-      : "work";
+  const page = Object.hasOwn(pages, hash) ? (hash as Page) : "work";
   if (page === currentPage) return;
   const previous = currentPage;
   currentPage = page;
+  if (previous === "datasets") window.recipeforgeDatasets.close();
   if (previous === "settings") window.recipeforgeSettings?.close?.();
   const isRunView = page === "dashboard" || page === "validation";
   if (!isRunView && (previous === "dashboard" || previous === "validation"))
     window.recipeforgeConversationRecommendation.close();
-  const inWorkspace = page !== "settings";
+  const inWorkspace = page !== "settings" && page !== "datasets";
   if (!inWorkspace) {
     closeThreads();
     closeAgent(false);
@@ -118,7 +116,8 @@ function syncPage() {
     button.setAttribute("aria-current", id === page ? "page" : "false");
   }
   byId("workspace").hidden = !inWorkspace;
-  agentToggle.hidden = !inWorkspace || window.recipeforgeRuntime.datasetView;
+  agentToggle.hidden = !inWorkspace;
+  if (page === "datasets") window.recipeforgeDatasets.open();
   document.querySelector<HTMLAnchorElement>(".skip")!.href = "#" + page;
   if (page === "settings") {
     pages.settings.heading.focus({ preventScroll: true });
@@ -137,6 +136,7 @@ function navigate(page: Page) {
 pages.work.button.onclick = () => navigate("work");
 pages.dashboard.button.onclick = () => navigate("dashboard");
 pages.validation.button.onclick = () => navigate("validation");
+pages.datasets.button.onclick = () => navigate("datasets");
 gear.onclick = () => {
   if (currentPage !== "settings") navigate("settings");
   else if (history.state?.recipeforgeSettings) history.back();

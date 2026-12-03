@@ -1,6 +1,6 @@
 # RecipeForge 백엔드
 
-FastAPI의 조립 진입점은 `backend.app:app`이다. `/`에서 고정 Train·Test 평가표를 열고, `/workspace`에서 에이전트 작업실을 연다. `/index.html`은 오프라인 프리뷰다.
+FastAPI의 조립 진입점은 `backend.app:app`이다. `/`에 접속하면 `/workspace`로 이동한다. 작업실 왼쪽 메뉴의 **데이터셋**에서 고정 Train·Test 파일을 확인한다.
 
 | 경로 | 책임 |
 | --- | --- |
@@ -16,7 +16,7 @@ FastAPI의 조립 진입점은 `backend.app:app`이다. `/`에서 고정 Train·
 ```sh
 python3 -m pip install -r requirements.txt
 pnpm --dir frontend build
-python3 -m uvicorn backend.app:app --host 127.0.0.1 --port 4181
+python3 -m uvicorn backend.app:app --host 127.0.0.1 --port 4187
 ```
 
 Train·Test는 `data/processed`에 둔다. 대화, 비교, 모델 설정은 `.proto2/workspace.sqlite3`에 저장한다. 새 설정은 로컬 llama 앱의 `http://127.0.0.1:9931/v1`을 기본 주소로 사용한다. 설정 화면에서 모델 서버 주소, 활성 모델, 기본 모델을 함께 바꿀 수 있다. 사내 제공자는 서버의 `PROTO2_RESPONSES_BASE_URL`에 API 기본 주소를 지정한다. `PROTO2_AGENT_MODEL`은 처음 실행할 때 쓸 모델 ID다. 서버 인증은 필요할 때 `PROTO2_RESPONSES_API_KEY`로 지정한다. OpenAI를 쓸 때는 API 주소 또는 모델 ID를 명시하고 `OPENAI_API_KEY`를 사용할 수 있다.

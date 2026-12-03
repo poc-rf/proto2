@@ -23,7 +23,7 @@ function tsvField(value: SheetValue) {
 
 function mount(table: HTMLTableElement, matrix: SheetRow[]) {
   mounts.get(table)?.();
-  const body = table.tBodies.namedItem("values")!;
+  const body = table.querySelector<HTMLTableSectionElement>("[data-sheet-rows]")!;
   const viewport = table.parentElement!;
   const rawRows = new Map(Array.from(body.rows, (row, index) => [row, matrix[index]]));
   const listeners = new AbortController();

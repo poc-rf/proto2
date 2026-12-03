@@ -22,17 +22,6 @@ export interface Settings {
   revision: number;
 }
 
-export interface PreviewSettings {
-  provider: "local" | "internal";
-  address: string;
-  models: string[];
-  base: string;
-}
-
-export interface PreviewModelChange {
-  providerChanged: boolean;
-}
-
 interface ComposerModels {
   choices: { ref: ModelRef; label: string }[];
   defaultModel: ModelRef | null;
@@ -41,14 +30,12 @@ interface ComposerModels {
 interface SettingsPage {
   open(): Promise<void> | void;
   close(): void;
-  current?(): PreviewSettings;
   composerModels?(): ComposerModels;
   ready?: Promise<void>;
 }
 
 declare global {
   interface WindowEventMap {
-    "recipeforge:preview-models": CustomEvent<PreviewModelChange>;
     "recipeforge:models": Event;
   }
   interface Window {

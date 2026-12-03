@@ -195,3 +195,18 @@ class ModelSettingsDefaultsTests(unittest.TestCase):
                 configured = client.get("/api/settings/providers").json()
                 self.assertEqual(configured["providers"][0]["base_url"], "http://127.0.0.1:8080/v1")
                 self.assertEqual(configured["default_model"]["model_id"], "custom")
+
+
+class WorkspaceEntryTests(unittest.TestCase):
+    def test_root_and_retired_preview_urls_open_the_connected_workspace(self):
+        directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (directory / "index.html").write_text("<html><head></head><body>Workspace</body></html>")
+        with TestClient(create_app(directory, directory, directory / "workspace.sqlite3")) as client:
+            for entry in ("/", "/index.html", "/prototype.html"):
+                with self.subTest(entry=entry):
+                    redirect = client.get(entry, follow_redirects=False)
+                    self.assertEqual(redirect.status_code, 307)
+                    self.assertEqual(redirect.headers["location"], "/workspace")
+            connected = client.get("/")
+            self.assertEqual(connected.url.path, "/workspace")
+            self.assertIn('<meta name="recipeforge-api" content="/api">', connected.text)

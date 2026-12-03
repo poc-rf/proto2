@@ -8,7 +8,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const assets = path.join(root, "public");
 const output = path.join(root, "dist");
 // HTML declares the entry scripts and the element IDs consumed by application code.
-const pages = ["index.html", "components/index.html", "prototype.html"].map((page) =>
+const pages = ["index.html", "components/index.html"].map((page) =>
   path.join(assets, page),
 );
 const ids = new Map<string, string>();

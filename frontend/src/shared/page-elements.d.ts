@@ -6,7 +6,6 @@ export interface PageElements {
   "agent-heading": "h2";
   "agent-panel": "aside";
   "agent-toggle": "button";
-  "app": "a";
   "app-menu": "div";
   "app-menu-button": "button";
   "attach-button": "button";
@@ -53,9 +52,14 @@ export interface PageElements {
   "dashboard-tab-overview": "button";
   "dashboard-validation-heading": "h2";
   "dashboard-validation-panels": "div";
-  "dataset-preview-link": "a";
+  "dataset-link": "button";
+  "dataset-page-heading": "h1";
+  "dataset-retry": "button";
+  "dataset-status": "span";
+  "dataset-table": "table";
   "dataset-test": "select";
   "dataset-train": "select";
+  "datasets": "main";
   "datasets-button": "button";
   "datasets-heading": "strong";
   "datasets-menu": "section";
@@ -88,7 +92,6 @@ export interface PageElements {
   "reference-heading": "strong";
   "reference-options": "div";
   "resume-current": "button";
-  "runtime-label": "span";
   "saved-addresses": "datalist";
   "settings": "main";
   "settings-feedback": "p";

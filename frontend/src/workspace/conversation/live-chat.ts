@@ -21,7 +21,6 @@ import type {
   const app = window.recipeforgeRuntime;
   if (!app.connected) return;
   const activeComparison = window.recipeforgeActiveComparison;
-  byId("runtime-label").hidden = true;
 
   const input = byId("chat-input");
   const heading = byId("agent-heading");

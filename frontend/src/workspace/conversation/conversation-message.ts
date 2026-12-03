@@ -17,7 +17,6 @@ declare global {
   }
 }
 
-// Shared by the live Workspace and its offline preview.
 (() => {
   "use strict";
   const clock = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit" });

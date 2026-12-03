@@ -9,8 +9,7 @@
     "lint": "cd .. && eslint --config frontend/eslint.config.mjs frontend/src frontend/build.mts frontend/eslint.config.mjs frontend/tests",
     "generate:types": "node build.mts --generate-types",
     "typecheck": "node build.mts --check-types && tsc -p tsconfig.json && tsc -p tsconfig.tools.json",
-    "format:check": "prettier --check src build.mts eslint.config.mjs",
-    "preview": "python3 -m http.server \"${PORT:-4173}\" --bind 127.0.0.1 --directory dist"
+    "format:check": "prettier --check src build.mts eslint.config.mjs"
   },
   "dependencies": {
     "@a2ui/lit": "0.16.0",

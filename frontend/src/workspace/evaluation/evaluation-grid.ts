@@ -243,7 +243,7 @@ function populateMenu(
 
 function mount(table: HTMLTableElement, matrix: SheetRow[], verdicts: MatchStatus[][]) {
   previousViews.get(table)?.();
-  const body = table.tBodies.namedItem("values") || table.tBodies[0];
+  const body = table.querySelector<HTMLTableSectionElement>("[data-sheet-rows]") || table.tBodies[0];
   const headers = Array.from(table.tHead!.rows[0].cells);
   const entries = Array.from(body.rows, (row, index) => ({ row, data: matrix[index], index }));
   const filters = new Map<number, GridFilter>();

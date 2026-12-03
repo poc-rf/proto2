@@ -29,6 +29,7 @@
     <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="icon-conversation" viewBox="0 0 18 18"><path d="M2 2h14v10H8l-4 4v-4H2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="icon-apps" viewBox="0 0 18 18"><g fill="currentColor"><circle cx="4.25" cy="4.25" r="1.4"/><circle cx="9" cy="4.25" r="1.4"/><circle cx="13.75" cy="4.25" r="1.4"/><circle cx="4.25" cy="9" r="1.4"/><circle cx="9" cy="9" r="1.4"/><circle cx="13.75" cy="9" r="1.4"/><circle cx="4.25" cy="13.75" r="1.4"/><circle cx="9" cy="13.75" r="1.4"/><circle cx="13.75" cy="13.75" r="1.4"/></g></symbol>
+    <symbol id="icon-datasets" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></g></symbol>
     <symbol id="icon-table" viewBox="0 0 18 18"><path d="M1 2h16v14H1z M2 7h14 M7 7v8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="icon-panel-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></g></symbol>
     <symbol id="icon-section-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -50,10 +51,6 @@
         <div class="brand"><img class="brand-mark" src="shared/recipeforge-mark.svg" width="24" height="24" alt=""><span class="brand-text">RecipeForge</span></div>
       </div>
       <div class="app-actions">
-        <span class="demo-label" id="runtime-label">예시 데이터</span>
-        <a id="dataset-preview-link" class="plain" href="./index.html" hidden>예시 프리뷰</a>
-        <a class="plain entry-link" data-entry="workspace" href="/workspace">에이전트 작업실</a>
-        <a class="plain entry-link" data-entry="datasets" href="/">Train·Test 데이터</a>
         <button class="icon-button" id="agent-toggle" type="button" aria-label="에이전트 대화" aria-controls="agent-panel" aria-expanded="false" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#icon-conversation"/></svg><span class="tip" aria-hidden="true">에이전트 대화</span></button>
       </div>
     </header>
@@ -62,6 +59,7 @@
         <button class="icon-button" id="dashboard-link" type="button" aria-label="종합 대시보드" aria-controls="dashboard"><svg aria-hidden="true"><use href="#icon-dashboard"/></svg><span class="tip" aria-hidden="true">종합 대시보드</span></button>
         <button class="icon-button" id="resume-current" type="button" aria-label="레시피 평가표" aria-controls="work" aria-current="page"><svg aria-hidden="true"><use href="#icon-table"/></svg><span class="tip" aria-hidden="true">레시피 평가표</span></button>
         <button class="icon-button" id="validation-link" type="button" aria-label="검증" aria-controls="validation"><svg aria-hidden="true"><use href="#icon-validation"/></svg><span class="tip" aria-hidden="true">검증</span></button>
+        <button class="icon-button" id="dataset-link" type="button" aria-label="데이터셋" aria-controls="datasets"><svg aria-hidden="true"><use href="#icon-datasets"/></svg><span class="tip" aria-hidden="true">데이터셋</span></button>
       </div>
       <div class="shared-tools" role="group" aria-label="공통">
         <button class="icon-button" id="settings-link" type="button" aria-label="모델 설정" aria-controls="settings"><svg aria-hidden="true"><use href="#icon-settings"/></svg><span class="tip" aria-hidden="true">모델 설정</span></button>
@@ -131,13 +129,6 @@
         <header class="workspace-header">
           <h1 class="panel-title" id="stage-heading" tabindex="-1">레시피 파라미터</h1>
           <span id="stage-context" class="context"></span>
-          <label id="evaluation-dataset-controls" class="context" hidden>
-            데이터셋
-            <select id="evaluation-dataset">
-              <option value="train">data_train.parquet</option>
-              <option value="test">data_test.parquet</option>
-            </select>
-          </label>
           <span id="sheet-status" class="context" role="status"></span>
           <span class="workspace-meta"><span class="scenario" hidden>CD 시나리오 · v1</span></span>
         </header>
@@ -145,15 +136,15 @@
           <div class="sheet-region">
             <div class="sheet-table">
               <div class="eval grid-wrap" role="region" tabindex="0" aria-label="레시피 평가표 스크롤 영역">
-                <table id="parameter-sheet" aria-label="레시피 파라미터 비교">
+                <table id="parameter-sheet" class="evaluation-sheet" aria-label="레시피 파라미터 비교">
                   <colgroup><col></colgroup>
                   <thead>
                     <tr><th scope="col">파라미터</th><th scope="col">lot1</th><th scope="col">lot2</th><th scope="col">lot3</th><th scope="col">lot4</th><th scope="col">예측</th></tr>
                     <tr class="grid-cd"><th scope="row">CD (nm)</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
                   </thead>
-                  <tbody id="values"></tbody>
-                  <tbody id="filter-empty" hidden><tr><td>조건에 맞는 파라미터가 없습니다.</td></tr></tbody>
-                  <tbody id="empty-grid" aria-hidden="true"></tbody>
+                  <tbody id="values" data-sheet-rows></tbody>
+                  <tbody id="filter-empty" data-sheet-filter-empty hidden><tr><td>조건에 맞는 파라미터가 없습니다.</td></tr></tbody>
+                  <tbody id="empty-grid" data-sheet-filler aria-hidden="true"></tbody>
                   <tfoot id="sheet-totals"></tfoot>
                 </table>
               </div>
@@ -216,6 +207,30 @@
         </dialog>
       </aside>
     </div>
+    <main id="datasets" tabindex="-1" aria-labelledby="dataset-page-heading" hidden>
+      <header class="workspace-header">
+        <h1 class="panel-title" id="dataset-page-heading" tabindex="-1">데이터셋</h1>
+        <label id="evaluation-dataset-controls" class="context">
+          분할
+          <select id="evaluation-dataset">
+            <option value="train">data_train.parquet</option>
+            <option value="test">data_test.parquet</option>
+          </select>
+        </label>
+        <span id="dataset-status" class="context" role="status"></span>
+        <button id="dataset-retry" class="plain" type="button" hidden>다시 불러오기</button>
+      </header>
+      <div class="eval grid-wrap" role="region" tabindex="0" aria-label="데이터셋 파라미터 스크롤 영역">
+        <table id="dataset-table" class="evaluation-sheet" aria-label="데이터셋 LOT별 파라미터">
+          <colgroup><col></colgroup>
+          <thead><tr><th scope="col">파라미터</th></tr></thead>
+          <tbody data-sheet-rows></tbody>
+          <tbody data-sheet-filter-empty hidden><tr><td>조건에 맞는 파라미터가 없습니다.</td></tr></tbody>
+          <tbody data-sheet-filler aria-hidden="true"></tbody>
+          <tfoot hidden></tfoot>
+        </table>
+      </div>
+    </main>
     <main id="settings" aria-labelledby="settings-heading" hidden>
       <header class="workspace-header"><h1 class="panel-title" id="settings-heading" tabindex="-1">모델 설정</h1></header>
       <form id="settings-form" class="settings-layout">
@@ -250,10 +265,7 @@
                 <p>대화에서 선택할 수 있는 모델입니다.</p>
               </div>
               <div class="settings-value">
-                <div id="model-options" role="group" aria-labelledby="models-label">
-                  <label class="check"><input type="checkbox" name="model" value="demo-chat"><span class="settings-model-name">demo-chat</span></label>
-                  <label class="check"><input type="checkbox" name="model" value="demo-small"><span class="settings-model-name">demo-small</span></label>
-                </div>
+                <div id="model-options" role="group" aria-labelledby="models-label"></div>
               </div>
             </div>
             <div class="settings-row">
@@ -274,7 +286,6 @@
   <script src="runtime.js"></script>
   <script src="workspace/conversation/conversation-message.js"></script>
   <script src="a2ui-runtime.js"></script>
-  <script src="workspace/preview/candidates.js"></script>
   <script src="shared/parameter-values.js"></script>
   <script src="workspace/evaluation/evaluation-grid.js"></script>
   <script src="workspace/evaluation/sheet-selection.js"></script>
@@ -290,9 +301,6 @@
   <script src="workspace/active-comparison.js"></script>
   <script src="workspace/conversation-recommendation.js"></script>
   <script src="shell.js"></script>
-  <script src="settings/preview-settings.js"></script>
-  <script src="workspace/preview/recipe-data.js"></script>
-  <script src="workspace/preview/conversation.js"></script>
   <script src="workspace/panels.js"></script>
   <script src="settings/live-settings.js"></script>
   <script src="workspace/evaluation/comparison-sheet.js"></script>

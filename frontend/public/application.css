@@ -9,10 +9,9 @@ button:disabled { cursor: default; opacity: .55; }
 [hidden] { display: none !important; }
 .skip { position: fixed; top: -100px; padding: 8px; z-index: 6; background: var(--paper); }
 .skip:focus { top: 4px; }
-.scenario, .demo-label, .context, dt { color: var(--muted); font-size: 12px; }
+.scenario, .context, dt { color: var(--muted); font-size: 12px; }
 .workspace-meta { display: flex; align-items: center; margin-left: auto; }
 .scenario { font-size: 11px; }
-.demo-label { font-size: 11px; white-space: nowrap; }
 .ui-icon { display: block; fill: currentColor; flex: none; }
 .app-actions { position: relative; display: flex; align-items: center; gap: 8px; }
 .tip { position: absolute; top: 50%; left: calc(100% + 7px); z-index: 5; transform: translateY(-50%); visibility: hidden; pointer-events: none; white-space: nowrap; background: var(--ink); color: white; border-radius: 3px; padding: 3px 7px; font-size: 12px; }
@@ -56,25 +55,12 @@ dialog::backdrop { background: rgb(27 40 60 / 36%); }
   .workspace-meta { margin-left: 0; }
 }
 
-.dataset-view #dashboard-link,
-.dataset-view #validation-link,
-.dataset-view .shared-tools,
-.dataset-view #agent-panel,
-.dataset-view #work-splitter { display: none; }
-.dataset-view #workspace { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-.dataset-view .eval col:first-child { width: 260px; }
+#datasets { grid-area: 2 / 2; display: flex; flex-direction: column; isolation: isolate; }
 #evaluation-dataset-controls { display: inline-flex; align-items: center; gap: 6px; }
 #evaluation-dataset { max-width: 100%; }
+#datasets .eval { min-width: 0; }
+#datasets .eval col:first-child { width: 260px; }
 @media (max-width: 600px) {
-  .dataset-view .eval col:first-child { width: 148px; }
-}
-
-.entry-link { display: none; }
-.dataset-view [data-entry=workspace], .workspace-live [data-entry=datasets] { display: inline-flex; }
-.app-actions a { flex: none; font-size: 12px; text-decoration: none; white-space: nowrap; }
-@media (max-width: 600px) {
-  .app-actions { gap: 4px; }
-  .app-actions a { padding-inline: 7px; }
-  .dataset-view #runtime-label { display: none; }
-  .dataset-view #sheet-status { flex-basis: 100%; }
+  #datasets .eval col:first-child { width: 148px; }
+  #dataset-status { flex-basis: 100%; }
 }
