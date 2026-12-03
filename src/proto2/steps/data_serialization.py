@@ -1,10 +1,10 @@
 """Combine compatible CSV files under one raw directory into a Parquet file."""
 
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Tuple
 
+from proto2.artifact_io import atomic_output_path
 from proto2.pipeline import Pipeline
 
 if TYPE_CHECKING:
@@ -92,11 +92,8 @@ def write_parquet(inputs: CsvInputs) -> SerializedData:
         except pa.ArrowException as error:
             raise ValueError(f"{path}: incompatible column types: {error}") from error
 
-    inputs.output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=inputs.output.parent, suffix=".tmp", delete=False) as stream:
-        temporary = Path(stream.name)
     rows = 0
-    try:
+    with atomic_output_path(inputs.output) as temporary:
         with parquet.ParquetWriter(temporary, schema) as writer:
             for path in inputs.files:
                 table = read_csv(path)
@@ -105,9 +102,6 @@ def write_parquet(inputs: CsvInputs) -> SerializedData:
                 except (KeyError, pa.ArrowException) as error:
                     raise ValueError(f"{path}: cannot write rows: {error}") from error
                 rows += table.num_rows
-        temporary.replace(inputs.output)
-    finally:
-        temporary.unlink(missing_ok=True)
     return SerializedData(inputs.output, len(inputs.files), rows)
 
 

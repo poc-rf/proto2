@@ -2,9 +2,11 @@
 
 import csv
 from dataclasses import dataclass
+from pathlib import Path
 from random import Random
-from typing import TextIO
+from typing import TextIO, Union
 
+from proto2.artifact_io import atomic_output_path
 from proto2.pipeline import Pipeline
 
 # Each family has 50 virtual channels. Values are normalized synthetic settings.
@@ -26,11 +28,12 @@ MV_COLUMNS = tuple(
     for channel in range(1, 51)
 )
 TUNED_MVS_PER_RECIPE = 12
+DEFAULT_RAW_OUTPUT = Path("data/raw/generated.csv")
 
 
 @dataclass(frozen=True)
 class GenerationRequest:
-    output: TextIO
+    output: Union[Path, TextIO] = DEFAULT_RAW_OUTPUT
     recipes: int = 10
     lots_per_recipe: int = 4
     seed: int = 42
@@ -45,12 +48,21 @@ def validate_request(request: GenerationRequest) -> GenerationRequest:
 
 
 def write_recipe_history(request: GenerationRequest) -> int:
+    if isinstance(request.output, Path):
+        recipe_prefix = f"{request.output.stem}_recipe"
+        with atomic_output_path(request.output) as temporary:
+            with temporary.open("w", encoding="utf-8", newline="") as stream:
+                return write_csv(request, stream, recipe_prefix)
+    return write_csv(request, request.output, "recipe")
+
+
+def write_csv(request: GenerationRequest, output: TextIO, recipe_prefix: str) -> int:
     rng = Random(request.seed)
-    writer = csv.writer(request.output, lineterminator="\n")
+    writer = csv.writer(output, lineterminator="\n")
     writer.writerow(("recipe_id", "lot_id", *MV_COLUMNS))
 
     for recipe_number in range(1, request.recipes + 1):
-        recipe_id = f"recipe_{recipe_number:04d}"
+        recipe_id = f"{recipe_prefix}_{recipe_number:04d}"
         settings = [rng.uniform(0.2, 0.8) for _ in MV_COLUMNS]
         tuned_indices = rng.sample(range(len(MV_COLUMNS)), TUNED_MVS_PER_RECIPE)
         responses = [(index, rng.choice((-1, 1))) for index in tuned_indices]
