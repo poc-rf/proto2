@@ -5,9 +5,14 @@ from datetime import datetime, timezone
 from hashlib import sha256
 from uuid import uuid4
 
-from backend.errors import WorkspaceError, missing_recipe
+from backend.errors import WorkspaceError
 from backend.ports import RecipeReader
 from backend.services import recommendation
+
+
+EXAMPLE_TARGET = 0.56
+EXAMPLE_TOLERANCE = 0.005
+EXAMPLE_QUERY = f"목표 합성 CV {EXAMPLE_TARGET:g}, 허용오차 {EXAMPLE_TOLERANCE:g}로 Train 레시피를 추천해줘."
 
 
 def timestamp() -> str:
@@ -84,17 +89,16 @@ class ComparisonWorkflow:
 
     def rank(
         self, conversation: str, request: str, target: float, tolerance: float,
-        test_recipe_id: str | None, question: str,
+        question: str,
     ) -> dict:
         train = self.data.targets("train")
         if not train:
             raise WorkspaceError(422, "empty_train", "Train에 합성 CV가 있는 레시피가 없습니다.")
-        test_refs = {recipe["recipe_id"]: recipe for recipe in self.data.recipe_refs("test")}
-        if test_refs.keys() & {recipe["recipe_id"] for recipe in self.data.recipe_refs("train")}:
+        test_refs = self.data.recipe_refs("test")
+        if {recipe["recipe_id"] for recipe in test_refs} & {recipe["recipe_id"] for recipe in self.data.recipe_refs("train")}:
             raise WorkspaceError(422, "split_overlap", "Train과 Test의 레시피 ID가 겹칩니다.")
-        test = test_refs.get(test_recipe_id) if test_recipe_id else None
-        if test_recipe_id and not test:
-            raise missing_recipe()
+        # Pin a reference using IDs alone. Test LOT values are read after confirmation.
+        test = min(test_refs, key=lambda recipe: recipe["recipe_id"], default=None)
         eligible, calibration = recommendation.split_train([recipe["recipe_id"] for recipe in train])
         ranked = sorted(
             (recipe for recipe in train if recipe["recipe_id"] in eligible),
@@ -110,13 +114,19 @@ class ComparisonWorkflow:
         return {
             **self.common(conversation, request, "ranked"),
             "agent_tool": "recommend", "scores": scores, "eligible": [reference(row) for row in scores],
-            "table": {"columns": [], "rows": []}, "test_recipe": test, "test_refs": list(test_refs.values()),
+            "table": {"columns": [], "rows": []}, "test_recipe": test, "test_refs": test_refs,
             "target": target, "tolerance": tolerance, "question": question,
             "calibration_ids": sorted(calibration),
             "comparison_reply": [{
                 "text": f"목표 합성 CV {number(target)}에 가장 가까운 Train 시작 후보는 {ranked[0]['recipe_id']}입니다."
             }],
         }
+
+    def example(self, conversation: str, request: str) -> dict:
+        ranked = self.rank(conversation, request, EXAMPLE_TARGET, EXAMPLE_TOLERANCE, EXAMPLE_QUERY)
+        if not ranked["test_recipe"]:
+            raise WorkspaceError(422, "empty_test", "예시를 평가할 Test 레시피가 없습니다.")
+        return ranked
 
     def train_lot(self, recipe: dict) -> tuple[dict, dict]:
         if self.data.version("train") != recipe["recipe_version"]:

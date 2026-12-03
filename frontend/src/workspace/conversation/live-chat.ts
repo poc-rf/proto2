@@ -10,7 +10,6 @@ import type {
   ChatTurn,
   ComparisonResult,
   ConversationSummary,
-  DatasetSelection,
   MessageCommand,
   RecipeRef,
   ScenarioRef,
@@ -52,10 +51,6 @@ import type {
   let displayed: ChatRecord | null | undefined;
   let questionArea: HTMLElement | null = null;
 
-  const changedQuestion = el("p", "선택한 데이터셋으로 새 메시지를 보내세요.");
-  changedQuestion.className = "context";
-  changedQuestion.setAttribute("role", "status");
-  changedQuestion.hidden = true;
   const creating = window.recipeforgeMessage.waiting("대화를 여는 중");
   const interpreting = window.recipeforgeMessage.waiting("모델의 조건 해석을 기다리는 중");
   const validating = window.recipeforgeMessage.waiting("입력한 조건을 확인하는 중");
@@ -152,22 +147,8 @@ import type {
   });
 
   function referenceScope(chat: ChatSession) {
-    return datasets.selection(chat)?.train || chat.record?.reference_scope || null;
-  }
-
-  function sameDatasets(left?: DatasetSelection | null, right?: DatasetSelection | null) {
-    return (["train", "test"] as const).every(
-      (role) =>
-        left?.[role]?.scenario_id === right?.[role]?.scenario_id &&
-        left?.[role]?.scenario_version === right?.[role]?.scenario_version,
-    );
-  }
-
-  function questionScopeChanged(chat: ChatSession | null) {
-    if (!chat?.datasetsEdited || !chat.datasets || !chat.record?.question_id) return false;
-    const scope = chat.record.reference_scope;
-    const original = chat.record.dataset_selection || { train: scope, test: scope };
-    return !sameDatasets(chat.datasets, original);
+    const saved = chat.record?.reference_scope;
+    return chat.datasets?.train || datasets.defaultScope() || (saved?.scenario_id === "processed" ? saved : null);
   }
 
   function composer(chat: ChatSession | null) {
@@ -294,7 +275,6 @@ import type {
     host.append(area);
     if (handler) {
       questionArea = area;
-      host.append(changedQuestion);
     }
     try {
       cleanups.push(window.recipeforgeA2ui.mountSurface(area, messages, handler));
@@ -406,10 +386,6 @@ import type {
       displayed = chat?.record || null;
       chatLog(chat);
     }
-    if (questionArea) {
-      questionArea.hidden = questionScopeChanged(chat);
-      changedQuestion.hidden = !questionArea.hidden;
-    }
     const turn = chat?.turn;
     const unsaved =
       turn &&
@@ -503,12 +479,14 @@ import type {
       record = chat.record;
     } else {
       chat.record = record;
-      if (
-        record.dataset_selection &&
-        (!chat.datasetsEdited || sameDatasets(chat.datasets, record.dataset_selection))
-      ) {
-        chat.datasets = record.dataset_selection;
-        chat.datasetsEdited = false;
+      if (chat.datasets === undefined) {
+        const train = record.dataset_selection?.train;
+        const test = record.dataset_selection?.test;
+        chat.datasets = {
+          train: train?.scenario_id === "processed" ? null : train,
+          test: test?.scenario_id === "processed" ? null : test,
+        };
+        if (!chat.datasets.train && !chat.datasets.test) chat.datasets = null;
       }
     }
     if (record.messages.length) chat.failedExample = null;
@@ -746,19 +724,21 @@ import type {
     }
   };
 
-  async function dispatch(chat: ChatSession, body: MessageCommand, fromExample = false) {
+  async function dispatch(chat: ChatSession, body: MessageCommand) {
+    const fromExample = body.kind === "example";
     if (!chat || chat.turn || chat !== active()) return;
+    const exampleText = byId("example-description").textContent;
     if (chat.localId && body.kind === "text") chat.localTitle = draftTitle(body.text, body.attachments);
+    if (chat.localId && fromExample) chat.localTitle = exampleText;
     chat.pending = body;
     const tookDraft =
-      !fromExample &&
       body.kind === "text" &&
       chat.text === body.text &&
       JSON.stringify(chat.attachments) === JSON.stringify(body.attachments);
     const bubble =
       body.kind === "text"
         ? messageRow({ ...body, role: "user", created_at: new Date().toISOString() })
-        : null;
+        : fromExample ? messageRow({ text: exampleText, role: "user" }) : null;
     const turn: ChatTurn = {
       body,
       controller: new AbortController(),
@@ -786,7 +766,6 @@ import type {
         const defaults = await loadingDefaults;
         if (signal.aborted) return;
         if (!body.model_ref && defaults.model) body.model_ref = defaults.model;
-        if (!body.dataset_selection && defaults.datasets) body.dataset_selection = defaults.datasets;
       }
       if (!cid) {
         const created = await app.request<ChatRecord>("/api/conversations", {
@@ -866,7 +845,7 @@ import type {
         rememberRequest(cid);
       }
       chat.error = error.message;
-      chat.retry = !error.status || error.status >= 500 ? () => dispatch(chat, body, fromExample) : null;
+      chat.retry = !error.status || error.status >= 500 ? () => dispatch(chat, body) : null;
       if (chat === active()) {
         refresh();
         const field =
@@ -910,8 +889,7 @@ import type {
       !chat?.record ||
       chat !== active() ||
       context.question_id !== chat.record.question_id ||
-      chat.turn ||
-      questionScopeChanged(chat)
+      chat.turn
     )
       return;
     const prior = chat.pending;
@@ -936,33 +914,31 @@ import type {
   form.onsubmit = (event) => {
     event.preventDefault();
     const chat = active();
-    const fromExample = event.submitter === startExample;
-    const text = fromExample ? byId("example-description").textContent : input.value;
-    if (!chat || chat.turn || (!text.trim() && !chat.attachments.length)) return;
-    window.recipeforgeShell.openAgentForMessage();
-    const selected = datasets.selection(chat);
-    if (selected && (!selected.train || !selected.test)) {
-      datasets.open();
-      setStatus("Train 셋과 Test 셋을 모두 선택하세요.");
+    if (!chat || chat.turn) return;
+    const selection = chat.datasets ? { dataset_selection: chat.datasets } : {};
+    if (event.submitter === startExample) {
+      window.recipeforgeShell.openAgentForMessage();
+      void dispatch(chat, { request_id: id(), kind: "example", ...selection });
+      focus();
       return;
     }
+    const text = input.value;
+    if (!text.trim() && !chat.attachments.length) return;
+    window.recipeforgeShell.openAgentForMessage();
     const model = selectedModel(chat).ref;
-    if (fromExample && !chat.text.trim()) chat.text = "";
     const body = {
       kind: "text" as const,
       text,
       attachments: [...chat.attachments],
       ...(model ? { model_ref: model } : {}),
-      ...(selected ? { dataset_selection: selected } : {}),
+      ...selection,
     };
     const old = chat.pending;
-    const same =
-      old?.kind === "text" &&
-      old.text === body.text &&
+    const same = old?.kind === "text" && old.text === body.text &&
       JSON.stringify(old.attachments) === JSON.stringify(body.attachments) &&
+      JSON.stringify(old.model_ref) === JSON.stringify(body.model_ref) &&
       JSON.stringify(old.dataset_selection) === JSON.stringify(body.dataset_selection);
-    void dispatch(chat, same ? old : { request_id: id(), ...body }, fromExample);
-    if (fromExample) focus();
+    void dispatch(chat, same ? old : { request_id: id(), ...body });
   };
   input.oninput = () => {
     const chat = active();
@@ -1006,13 +982,15 @@ import type {
   byId("new-chat").onclick = () => create();
   window.recipeforgeChat = { active: () => active()?.record || null, focus, showResult };
 
-  let loadingDefaults: Promise<{ model?: ModelRef | null; datasets: DatasetSelection | null }> | null =
-    Promise.all([window.recipeforgeSettings?.ready, datasets.load()]).then(() => {
+  let loadingDefaults: Promise<{ model?: ModelRef | null }> | null =
+    Promise.resolve(window.recipeforgeSettings?.ready).then(() => {
       loadingDefaults = null;
-      const chat = active();
-      if (chat) void loadRefs(chat, referenceScope(chat));
-      return { model: selectedModel(null).ref, datasets: datasets.selection(null) };
+      return { model: selectedModel(null).ref };
     });
+  void datasets.load().then(() => {
+    const chat = active();
+    if (chat) void loadRefs(chat, referenceScope(chat));
+  });
   let selected: string | null = null;
   try {
     selected = sessionStorage.getItem("recipeforge.conversation");

@@ -30,9 +30,12 @@ def message(text):
 class WorkspaceTests(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.app = create_app(root, root, root / "workspace.sqlite3")
+        self.processed = root / "processed"
+        self.processed.mkdir()
+        self.named = root / "datasets"
+        self.app = create_app(self.processed, root, root / "workspace.sqlite3")
         self.client = TestClient(self.app)
-        for split, names in (("train", list("abcdefgh")), ("test", ["a"])):
+        for split, names in (("train", list("abcdefgh")), ("test", ["b", "a"])):
             parquet.write_table(pa.Table.from_pylist([
                 {
                     "recipe_id": f"{split}-{name}", "lot_id": f"lot-{lot}",
@@ -42,7 +45,7 @@ class WorkspaceTests(unittest.TestCase):
                     "cv_linewidth": 0.45 + (i + 1) / 10000,
                 }
                 for i, name in enumerate(names) for lot in range(1, 5)
-            ]), root / f"data_{split}.parquet")
+            ]), self.processed / f"data_{split}.parquet")
         self.settings = {
             "expected_revision": 0, "request_id": "settings-1",
             "providers": [{
@@ -59,6 +62,91 @@ class WorkspaceTests(unittest.TestCase):
     def send(self, **command):
         return self.client.post(self.conversation_path + "/messages", json=command)
 
+    def test_example_runs_without_model_and_only_reads_test_history_after_confirmation(self):
+        command = {"kind": "example", "expected_revision": 0, "request_id": "example-1"}
+        history_calls = []
+        read_history = RecipeData.history
+
+        def track_history(reader, split, recipe_id, columns=None):
+            history_calls.append(split)
+            return read_history(reader, split, recipe_id, columns)
+
+        with (
+            patch("backend.http.conversations.routes.select_provider", side_effect=AssertionError("example called provider")),
+            patch.object(RecipeData, "history", track_history),
+        ):
+            response = self.send(**command)
+            self.assertEqual(response.status_code, 200, response.text)
+            conversation = response.json()
+            self.assertEqual(conversation["revision"], 1)
+            example = self.client.get("/api/scenarios").json()["items"][0]["example_query"]
+            self.assertEqual(conversation["messages"][0]["text"], example)
+            self.assertEqual(self.send(**command).json(), conversation)
+            self.assertEqual(self.send(**{**command, "request_id": "again", "expected_revision": 1}).status_code, 409)
+
+            path = "/api/comparisons/" + conversation["messages"][-1]["comparison_id"]
+            ranked = self.client.get(path).json()
+            self.assertEqual(ranked["state"], "ranked")
+            self.assertEqual(ranked["test_recipe"]["recipe_id"], "test-a")
+            self.assertEqual(history_calls, [])
+
+            proposal = self.client.post(path + "/candidate", json={
+                "request_id": "example-candidate", "expected_revision": ranked["revision"], **ranked["eligible"][0],
+            })
+            self.assertEqual(proposal.status_code, 200, proposal.text)
+            self.assertEqual(proposal.json()["state"], "proposed")
+            self.assertNotIn("test", history_calls)
+            confirmation = self.client.post(path + "/confirmation", json={
+                "request_id": "example-confirmation", "expected_revision": proposal.json()["revision"],
+            })
+            self.assertEqual(confirmation.status_code, 200, confirmation.text)
+            result = confirmation.json()
+            self.assertEqual(result["state"], "evaluated")
+            self.assertEqual([column["lot"] for column in result["evaluation"]["columns"][:4]], [1, 2, 3, 4])
+            self.assertEqual(history_calls.count("test"), 1)
+
+    def test_named_test_dataset_is_selected_and_pinned_through_confirmation(self):
+        named = self.named / "pilot"
+        named.mkdir(parents=True)
+        incomplete = self.named / "incomplete"
+        incomplete.mkdir()
+        train = self.processed / "data_train.parquet"
+        (incomplete / train.name).write_bytes(train.read_bytes())
+        (named / train.name).write_bytes(train.read_bytes())
+        test_file = named / "data_test.parquet"
+        test = parquet.read_table(self.processed / test_file.name).slice(0, 4)
+        test = test.set_column(0, "recipe_id", pa.array(["pilot-holdout"] * 4))
+        parquet.write_table(test, test_file)
+        scenarios = self.client.get("/api/scenarios").json()["items"]
+        self.assertEqual([item["scenario_id"] for item in scenarios], ["processed", "pilot"])
+        pilot = {key: scenarios[1][key] for key in ("scenario_id", "scenario_version")}
+        published = self.client.get("/api/recipes", params={**pilot, "set": "test"}).json()
+        self.assertEqual([recipe["recipe_id"] for recipe in published["items"]], ["pilot-holdout"])
+
+        invalid = dict(pilot, scenario_version="stale")
+        rejected = self.send(kind="example", request_id="stale", expected_revision=0, dataset_selection={"test": invalid})
+        self.assertEqual(rejected.status_code, 409)
+        response = self.send(kind="example", request_id="named", expected_revision=0, dataset_selection={"test": pilot})
+        self.assertEqual(response.status_code, 200, response.text)
+        record = response.json()
+        self.assertEqual(record["reference_scope"]["scenario_id"], "processed")
+        self.assertEqual(record["dataset_selection"], {"train": None, "test": pilot})
+        path = "/api/comparisons/" + record["messages"][-1]["comparison_id"]
+        ranked = self.client.get(path).json()
+        self.assertEqual(ranked["test_recipe"]["recipe_id"], "pilot-holdout")
+        self.assertTrue(all(recipe["recipe_id"].startswith("train-") for recipe in ranked["eligible"]))
+        candidate = self.client.post(path + "/candidate", json={
+            "request_id": "pilot-candidate", "expected_revision": 1, **ranked["eligible"][0],
+        })
+        self.assertEqual(candidate.status_code, 200, candidate.text)
+        confirmation = self.client.post(path + "/confirmation", json={
+            "request_id": "pilot-confirmation", "expected_revision": 2,
+        })
+        self.assertEqual(confirmation.status_code, 200, confirmation.text)
+        result = confirmation.json()
+        self.assertEqual(result["state"], "evaluated")
+        self.assertEqual({column["recipe_id"] for column in result["evaluation"]["columns"][:4]}, {"pilot-holdout"})
+
     def test_tools_round_trip_rank_sources_and_evaluate(self):
         definitions = self.client.get("/api/agent/tools").json()["tools"]
         for definition in definitions:
@@ -69,10 +157,10 @@ class WorkspaceTests(unittest.TestCase):
             self.assertFalse(schema["additionalProperties"])
             self.assertEqual(set(schema["required"]), set(schema["properties"]))
         catalog = self.client.get("/api/scenarios").json()["items"][0]
-        self.assertEqual((catalog["reference_count"], catalog["test_count"]), (8, 1))
+        self.assertEqual((catalog["reference_count"], catalog["test_count"]), (8, 2))
         request = {"kind": "text", "request_id": "msg", "expected_revision": 0, "text": "Recommend"}
         with patch.object(ResponsesProvider, "create_response", side_effect=[
-            call("rank_recipes", {"target": 0.5, "tolerance": 0.003, "test_recipe_id": None}),
+            call("rank_recipes", {"target": 0.5, "tolerance": 0.003}),
             message("Train-a is closest."),
         ]) as provider:
             response = self.send(**request)
@@ -115,10 +203,9 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(proposed["prediction_snapshot"]["kind"], "gp_bo")
             self.assertAlmostEqual(proposed["prediction_snapshot"]["cd_nm"]["value"], 0.5, delta=0.003)
             self.assertNotIn("evaluation", proposed)
-            fixed = change("confirmation", 2)
-            self.assertEqual(fixed["state"], "fixed")
+            self.assertEqual(ranked["test_recipe"]["recipe_id"], "test-a")
             self.assertNotIn("test", history_calls)
-            evaluated = change("evaluation", 3, **fixed["evaluation_targets"][0])
+            evaluated = change("confirmation", 2)
             self.assertEqual(history_calls.count("test"), 1)
         self.assertEqual(evaluated["state"], "evaluated")
         self.assertEqual(len(evaluated["evaluation"]["columns"]), 5)

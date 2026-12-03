@@ -1,5 +1,7 @@
 """Apply a revisioned comparison command and record its replay atomically."""
 
+from collections.abc import Callable
+
 from backend.agent.comparisons import ComparisonWorkflow, reference, timestamp
 from backend.errors import WorkspaceError
 from backend.ports import WorkspaceStore
@@ -11,7 +13,7 @@ def verify_revision(comparison: dict, revision: int):
 
 
 def apply_command(
-    store: WorkspaceStore, workflow: ComparisonWorkflow, cid: str, action: str, body: dict,
+    store: WorkspaceStore, select_workflow: Callable[[dict], ComparisonWorkflow], cid: str, action: str, body: dict,
 ) -> dict:
     scope = f"comparison:{cid}:{action}"
     with store.transaction(write=True) as records:
@@ -22,6 +24,7 @@ def apply_command(
         expected = {"candidate": "ranked", "confirmation": "proposed", "evaluation": "fixed"}[action]
         if comparison["state"] != expected:
             raise WorkspaceError(409, "invalid_state", "현재 비교 상태에서 실행할 수 없는 작업입니다.")
+        workflow = select_workflow(comparison)
         if action == "candidate":
             updated = workflow.propose(comparison, reference(body))
         elif action == "confirmation":

@@ -25,4 +25,5 @@ class WorkspaceStore(Protocol):
     def transaction(self, write: bool = False) -> ContextManager[WorkspaceRecords]: ...
 
 
+DatasetResolver = Callable[[dict | None], tuple[RecipeReader, dict]]
 ResponseSelector = Callable[[dict, dict | None], tuple[Callable[[dict], dict], str]]

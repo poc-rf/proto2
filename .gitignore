@@ -1,6 +1,7 @@
 /data/raw/**/*.[cC][sS][vV]
 /data.parquet
 /data/processed/**/*.parquet
+/data/datasets/**/*.parquet
 
 node_modules/
 /frontend/dist/

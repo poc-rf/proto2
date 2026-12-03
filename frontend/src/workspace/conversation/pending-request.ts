@@ -1,4 +1,4 @@
-import type { DatasetSelection, MessageCommand, RecipeRef, ScenarioRef } from "./contracts";
+import type { MessageCommand, RecipeRef, ScenarioRef } from "./contracts";
 import type { ModelRef } from "../../settings/contracts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -14,13 +14,13 @@ function isModelRef(value: unknown): value is ModelRef {
 }
 
 function isScenarioRef(value: unknown): value is ScenarioRef {
-  return (
-    isRecord(value) && typeof value.scenario_id === "string" && typeof value.scenario_version === "string"
-  );
+  return isRecord(value) && typeof value.scenario_id === "string" && typeof value.scenario_version === "string";
 }
 
-function isSelection(value: unknown): value is DatasetSelection {
-  return isRecord(value) && isScenarioRef(value.train) && isScenarioRef(value.test);
+function hasValidSelection(value: unknown) {
+  return value == null || (isRecord(value) &&
+    (value.train == null || isScenarioRef(value.train)) &&
+    (value.test == null || isScenarioRef(value.test)));
 }
 
 function isPendingCommand(value: unknown): value is MessageCommand {
@@ -31,6 +31,7 @@ function isPendingCommand(value: unknown): value is MessageCommand {
     !Number.isSafeInteger(value.expected_revision)
   )
     return false;
+  if (value.kind === "example") return hasValidSelection(value.dataset_selection);
   if (value.kind === "answer") return typeof value.question_id === "string" && "value" in value;
   return (
     value.kind === "text" &&
@@ -38,7 +39,7 @@ function isPendingCommand(value: unknown): value is MessageCommand {
     Array.isArray(value.attachments) &&
     value.attachments.every(isRecipeRef) &&
     (value.model_ref === undefined || isModelRef(value.model_ref)) &&
-    (value.dataset_selection === undefined || isSelection(value.dataset_selection))
+    hasValidSelection(value.dataset_selection)
   );
 }
 

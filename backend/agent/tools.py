@@ -30,7 +30,6 @@ class HistoryArguments(ToolArguments):
 class RecommendationArguments(ToolArguments):
     target: float = Field(ge=0, le=1)
     tolerance: float = Field(ge=0, le=1)
-    test_recipe_id: str | None
 
 
 class CompareArguments(ToolArguments):
@@ -110,8 +109,7 @@ def recipe_history(context: ToolContext, args: HistoryArguments) -> dict:
 
 def rank_recipes(context: ToolContext, args: RecommendationArguments) -> dict:
     result = context.workflow.rank(
-        context.conversation_id, context.request_id, args.target, args.tolerance, args.test_recipe_id,
-        context.question,
+        context.conversation_id, context.request_id, args.target, args.tolerance, context.question,
     )
     context.comparisons.append(result)
     return {"comparison_id": result["comparison_id"], "scores": result["scores"][:8], "unit": "normalized"}
@@ -145,7 +143,7 @@ TOOLS = (
     ),
     FunctionTool(
         "rank_recipes",
-        "Rank Train lot4 seeds for a normalized synthetic linewidth target. GP-BO starts after seed selection.",
+        "Rank Train lot4 seeds for a normalized linewidth target. The app resolves the holdout dataset.",
         RecommendationArguments, rank_recipes,
     ),
     FunctionTool(

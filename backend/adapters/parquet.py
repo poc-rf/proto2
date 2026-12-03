@@ -13,9 +13,11 @@ from backend.errors import missing_recipe
 @dataclass(frozen=True)
 class RecipeData:
     directory: Path
+    test_directory: Path | None = None
 
     def path(self, split: str) -> Path:
-        return self.directory / DATASET_FILES[split]
+        directory = self.test_directory if split == "test" and self.test_directory is not None else self.directory
+        return directory / DATASET_FILES[split]
 
     def version(self, split: str) -> str:
         with self.path(split).open("rb") as stream:

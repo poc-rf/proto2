@@ -4,8 +4,8 @@ from uuid import uuid4
 
 from fastapi import APIRouter
 
-from backend.agent.comparisons import ComparisonWorkflow
-from backend.agent.dialogue import fixed_selection, send
+from backend.adapters.dataset_catalog import DEFAULT_ID, DatasetCatalog
+from backend.agent.dialogue import send
 from backend.agent.tools import tool_definitions
 from backend.adapters.storage import Store
 from backend.http.conversations.presentation import present
@@ -13,7 +13,7 @@ from backend.settings import select_provider
 from backend.http.conversations.commands import Command, MessageCommand
 
 
-def routes(store: Store, workflow: ComparisonWorkflow) -> APIRouter:
+def routes(store: Store, catalog: DatasetCatalog) -> APIRouter:
     router = APIRouter(prefix="/api")
 
     @router.get("/agent/tools")
@@ -32,7 +32,7 @@ def routes(store: Store, workflow: ComparisonWorkflow) -> APIRouter:
     @router.post("/conversations")
     def create(command: Command) -> dict:
         body = command.model_dump()
-        selection = fixed_selection(workflow)
+        selection = catalog.scope(DEFAULT_ID, catalog.processed)
         with store.transaction(write=True) as records:
             if replay := records.replay("create_conversation", body):
                 return present(records.require("conversation", replay["id"]))
@@ -41,7 +41,7 @@ def routes(store: Store, workflow: ComparisonWorkflow) -> APIRouter:
                 "conversation_id": cid, "state": "awaiting_input", "title": "새 대화",
                 "revision": 0, "messages": [], "comparisons": [],
                 "reference_scope": selection,
-                "dataset_selection": {"train": selection, "test": selection},
+                "dataset_selection": None,
             }
             records.put("conversation", cid, conversation)
             records.remember("create_conversation", body, id=cid)
@@ -68,6 +68,6 @@ def routes(store: Store, workflow: ComparisonWorkflow) -> APIRouter:
         def response_for(settings: dict, model_ref: dict | None):
             provider, model = select_provider(settings, model_ref)
             return provider.create_response, model
-        return present(send(store, workflow, response_for, cid, command.model_dump()))
+        return present(send(store, catalog.resolve, response_for, cid, command.model_dump()))
 
     return router

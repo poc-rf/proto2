@@ -108,6 +108,7 @@ export type MessageCommand = CommandIdentity &
         model_ref?: ModelRef;
         dataset_selection?: DatasetSelection;
       }
+    | { kind: "example"; dataset_selection?: DatasetSelection }
     | { kind: "answer"; question_id: string; value: unknown }
   );
 export interface ChatTurn {
@@ -139,7 +140,6 @@ export interface ChatSession {
   localTitle?: string;
   createRequest?: string;
   datasets?: DatasetSelection | null;
-  datasetsEdited?: boolean;
   comparisonPending?: ChatRecord | null;
 }
 declare global {

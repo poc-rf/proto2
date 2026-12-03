@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter
 
 from backend.a2ui import surfaces
+from backend.adapters.dataset_catalog import DatasetCatalog
 from backend.adapters.storage import Store
 from backend.agent.comparison_commands import apply_command, verify_revision
 from backend.agent.comparisons import ComparisonWorkflow
@@ -14,8 +15,12 @@ from backend.http.comparisons.presentation import present, sources
 from backend.reporting.recommendations import report
 
 
-def routes(store: Store, workflow: ComparisonWorkflow) -> APIRouter:
+def routes(store: Store, catalog: DatasetCatalog) -> APIRouter:
     router = APIRouter(prefix="/api")
+
+    def selected_workflow(comparison: dict) -> ComparisonWorkflow:
+        data, _ = catalog.resolve(comparison.get("dataset_selection"))
+        return ComparisonWorkflow(data)
 
     @router.get("/comparisons/{cid}")
     def get_comparison(cid: str) -> dict:
@@ -29,14 +34,14 @@ def routes(store: Store, workflow: ComparisonWorkflow) -> APIRouter:
         verify_revision(comparison, revision)
         if view == "ranking":
             return {"items": comparison.get("scores", [])}
-        return sources(workflow, comparison, reference_index)
+        return sources(selected_workflow(comparison), comparison, reference_index)
 
     @router.get("/comparisons/{cid}/source-record")
     def source_record(cid: str, source_ref: str, source_record: int, reference_index: int | None = None) -> dict:
         with store.transaction() as records:
             comparison = records.require("comparison", cid)
         if reference_index is not None:
-            table = sources(workflow, comparison, reference_index)["table"]
+            table = sources(selected_workflow(comparison), comparison, reference_index)["table"]
         else:
             table = comparison.get("evaluation", comparison["table"])
         for index, column in enumerate(table["columns"]):
@@ -58,7 +63,7 @@ def routes(store: Store, workflow: ComparisonWorkflow) -> APIRouter:
 
     @router.post("/comparisons/{cid}/{action}")
     def change(cid: str, action: Literal["candidate", "confirmation", "evaluation"], payload: ComparisonCommand) -> dict:
-        return present(apply_command(store, workflow, cid, action, payload.model_dump()))
+        return present(apply_command(store, selected_workflow, cid, action, payload.model_dump()))
 
     @router.get("/comparisons/{cid}/validation")
     def validation(cid: str) -> dict:

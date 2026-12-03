@@ -6,14 +6,12 @@ from typing import Literal
 
 from fastapi import APIRouter
 
-from backend.agent.comparisons import ComparisonWorkflow
-from backend.agent.dialogue import fixed_selection
-from backend.errors import WorkspaceError
+from backend.adapters.dataset_catalog import DEFAULT_ID, DatasetCatalog
+from backend.agent.comparisons import EXAMPLE_QUERY
 
 
-def routes(workflow: ComparisonWorkflow, frontend: Path) -> APIRouter:
+def routes(catalog: DatasetCatalog, frontend: Path) -> APIRouter:
     router = APIRouter(prefix="/api")
-    data = workflow.data
 
     @router.get("/ui-library")
     def ui_library() -> dict:
@@ -23,16 +21,18 @@ def routes(workflow: ComparisonWorkflow, frontend: Path) -> APIRouter:
     @router.get("/scenarios")
     def scenarios() -> dict:
         return {"items": [{
-            **fixed_selection(workflow), "label": "포토공정", "layer": "photolithography",
+            **scope, "label": "포토공정" if scope["scenario_id"] == DEFAULT_ID else scope["scenario_id"],
+            "layer": "photolithography",
             "cv": "cv_linewidth", "unit": "normalized",
             "reference_count": len(data.recipe_refs("train")), "test_count": len(data.recipe_refs("test")),
-            "example_query": "목표 합성 CV 0.5, 허용오차 0.05로 Train 레시피를 추천해줘.",
-        }]}
+            "example_query": EXAMPLE_QUERY,
+        } for scope, data in catalog.published()]}
 
     @router.get("/recipes")
     def recipes(scenario_id: str, scenario_version: str, set: Literal["reference", "test"] = "reference") -> dict:
-        if fixed_selection(workflow) != {"scenario_id": scenario_id, "scenario_version": scenario_version}:
-            raise WorkspaceError(404, "scenario_not_found", "현재 데이터셋 버전과 일치하지 않습니다.")
-        return {"items": data.recipe_refs("train" if set == "reference" else "test")}
+        ref = {"scenario_id": scenario_id, "scenario_version": scenario_version}
+        split = "train" if set == "reference" else "test"
+        data, _ = catalog.resolve({split: ref})
+        return {"items": data.recipe_refs(split)}
 
     return router

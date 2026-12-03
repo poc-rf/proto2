@@ -40,4 +40,4 @@ Train·Test는 `data/processed`에 둔다. 대화, 비교, 모델 설정은 `.pr
 
 Test LOT 값은 추천 확정 뒤 평가에서 읽는다. 평가 시 선택한 네 LOT의 잔차가 이미 고정한 컨포멀 반경에 들어오는 건수를 기록한다. 수치 MV 일치율은 추천값의 ±10%를 기준으로 한다. 대시보드와 검증 탭은 저장된 추천, 탐색 이력, 검증 결과를 읽는다.
 
-브라우저는 대화 API를 호출한다. 서버는 [Open Responses](open-responses-aaif.md) 함수 도구를 모델 제공자에게 전송한다. 대화·비교 변경의 요청 ID와 예상 revision은 취소, 재시도, 중복 저장 방지에 쓰인다.
+대화 패널에서 Train·Test 각각을 선택한다. ‘선택 안 함’은 `data/processed/`의 해당 파일을 사용한다. 두 Parquet 파일이 있는 `data/datasets/<이름>/` 폴더는 각각 `<이름>-train`과 `<이름>-test`로 게시된다. 추천은 사용한 데이터 버전을 보관한다. 예시 버튼은 `kind: example` 명령을 대화 API에 전송한다. 서버는 고정 목표와 허용오차로 후보를 정렬한다. 추천에 쓰는 홀드아웃은 해당 Test 셋에서 ID 정렬상 첫 번째 레시피다. 추천 확정 뒤 Test LOT 평가가 자동으로 열린다. 자유 텍스트 대화는 모델을 사용한다. 서버는 [Open Responses](open-responses-aaif.md) 함수 도구를 모델 제공자에게 전송한다. 대화·비교 변경의 요청 ID와 예상 revision은 취소, 재시도, 중복 저장 방지에 쓰인다.
