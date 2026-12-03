@@ -12,8 +12,10 @@ function create(table: HTMLTableElement) {
   const filler = table.querySelector<HTMLTableSectionElement>("[data-sheet-filler]")!;
   const emptyResult = table.querySelector<HTMLTableSectionElement>("[data-sheet-filter-empty]")!;
   const scroll = table.parentElement!;
+  const head = table.tHead!;
+  const toolbar = head.querySelector<HTMLTableRowElement>("[data-sheet-toolbar]");
 
-  function renderRows(matrix: SheetRow[], matches: MatchStatus[][], predictionOnly: boolean) {
+  function renderRows(matrix: SheetRow[], matches: MatchStatus[][], predictionOnly: boolean, emptyColumns: number) {
     const rows = document.createDocumentFragment();
     for (const [index, [key, ...values]] of matrix.entries()) {
       const row = document.createElement("tr");
@@ -23,6 +25,10 @@ function create(table: HTMLTableElement) {
       row.append(heading);
       for (const [col, value] of values.entries()) {
         const cell = row.insertCell();
+        if (col >= values.length - emptyColumns) {
+          cell.dataset.sheetPlaceholder = "";
+          continue;
+        }
         if (predictionOnly && col < 4) continue;
         cell.textContent = value === null ? "항목 없음" : value === "" ? "값 없음" : value;
         if (value === "") cell.classList.add("empty");
@@ -49,7 +55,7 @@ function create(table: HTMLTableElement) {
         emptyResult.offsetHeight,
     );
     const count = Math.ceil(remaining / 32);
-    const width = table.tHead!.rows[0].cells.length;
+    const width = head.querySelector<HTMLTableRowElement>("[data-sheet-headings]")!.cells.length;
     if (filler.rows.length && filler.rows[0].cells.length !== width) filler.replaceChildren();
     while (filler.rows.length > count) filler.deleteRow(-1);
     while (filler.rows.length < count) {
@@ -133,6 +139,7 @@ function create(table: HTMLTableElement) {
     matrix: SheetRow[],
     {
       labels = evaluationLabels,
+      emptyColumns = 0,
       sources = [],
       cds = [],
       evaluation = true,
@@ -145,12 +152,18 @@ function create(table: HTMLTableElement) {
   ) {
     table.toggleAttribute("data-evaluation", evaluation);
     table.style.minWidth = labels.length > 5 ? (labels.length + 1) * 112 + "px" : "";
-    table.tHead!.replaceChildren();
-    const heading = table.tHead!.insertRow();
-    for (const [index, text] of ["파라미터", ...labels].entries()) {
+    for (const row of Array.from(head.rows)) if (row !== toolbar) row.remove();
+    const heading = head.insertRow();
+    heading.dataset.sheetHeadings = "";
+    const placeholders = Array.from({ length: emptyColumns }, () => "");
+    for (const [index, text] of ["파라미터", ...labels, ...placeholders].entries()) {
       const th = document.createElement("th");
       th.scope = "col";
       th.textContent = text;
+      if (index > labels.length) {
+        th.dataset.sheetPlaceholder = "";
+        th.setAttribute("aria-label", "빈 LOT 컬럼 " + (index - labels.length));
+      }
       if (index === 0) {
         th.className = "key-head";
         if (testRecipeId) th.dataset.testRecipe = testRecipeId;
@@ -160,14 +173,18 @@ function create(table: HTMLTableElement) {
       heading.append(th);
     }
     if (showCD) renderCD(labels, sources, cds);
+    if (toolbar) toolbar.cells[0].colSpan = heading.cells.length;
     emptyResult.rows[0].cells[0].colSpan = heading.cells.length;
     table.tFoot!.replaceChildren();
     table.tFoot!.hidden = !evaluation;
-    renderRows(matrix, matches, predictionOnly);
+    const padded = emptyColumns
+      ? matrix.map<SheetRow>(([name, ...values]) => [name, ...values, ...placeholders])
+      : matrix;
+    renderRows(padded, matches, predictionOnly, emptyColumns);
     if (evaluation) renderSummary(scores);
     scroll.scrollTo(0, 0);
-    window.recipeforgeSelection.mount(table, matrix);
-    window.recipeforgeGrid.mount(table, matrix, matches);
+    window.recipeforgeSelection.mount(table, padded);
+    window.recipeforgeGrid.mount(table, padded, matches);
   }
 
   table.addEventListener("recipeforge:grid-view", (event) => {

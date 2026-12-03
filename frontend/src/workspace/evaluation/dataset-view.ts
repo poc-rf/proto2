@@ -47,8 +47,9 @@ function renderSheet() {
   const rows = [...parameters].map<SheetRow>((name) => [
     name, ...groups.flatMap(({ values, lots }) => values.get(name) ?? lots.map(() => null)),
   ]);
-  table.toggleAttribute("data-parameters-only", labels.length === 0);
-  sheet.mount(rows, { labels, sources, evaluation: false, showCD: false });
+  sheet.mount(rows, {
+    labels, sources, emptyColumns: Math.max(0, 4 - labels.length), evaluation: false, showCD: false,
+  });
 }
 
 function renderAdded() {
@@ -173,6 +174,13 @@ search.onkeydown = (event) => {
     event.preventDefault();
     results.hidden = true;
   }
+  if (event.key === "Enter" && !event.isComposing && !results.hidden) {
+    const first = results.querySelector<HTMLButtonElement>("button:not(:disabled)");
+    if (first) {
+      event.preventDefault();
+      first.click();
+    }
+  }
   if (event.key === "ArrowDown" && !results.hidden) {
     const first = results.querySelector<HTMLButtonElement>("button:not(:disabled)");
     if (first) {
@@ -189,6 +197,7 @@ results.onkeydown = (event) => {
     results.hidden = true;
   }
 };
+renderSheet();
 retry.onclick = () => void loadCatalogs();
 window.recipeforgeDatasets = {
   open: () => void loadCatalogs(),

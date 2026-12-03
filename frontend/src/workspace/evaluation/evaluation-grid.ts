@@ -244,7 +244,8 @@ function populateMenu(
 function mount(table: HTMLTableElement, matrix: SheetRow[], verdicts: MatchStatus[][]) {
   previousViews.get(table)?.();
   const body = table.querySelector<HTMLTableSectionElement>("[data-sheet-rows]") || table.tBodies[0];
-  const headers = Array.from(table.tHead!.rows[0].cells);
+  const headings = table.tHead!.querySelector<HTMLTableRowElement>("[data-sheet-headings]")!;
+  const headers = Array.from(headings.cells);
   const entries = Array.from(body.rows, (row, index) => ({ row, data: matrix[index], index }));
   const filters = new Map<number, GridFilter>();
   const accuracyFilters = new Map<number, string>();
@@ -283,6 +284,11 @@ function mount(table: HTMLTableElement, matrix: SheetRow[], verdicts: MatchStatu
     notifyView();
   }
   headers.forEach((th, column) => {
+    const td = filterRow.insertCell();
+    if (th.hasAttribute("data-sheet-placeholder")) {
+      td.dataset.sheetPlaceholder = "";
+      return;
+    }
     const original = th.querySelector(".grid-sort-label")?.textContent ?? th.textContent;
     const sort = element("button");
     sort.type = "button";
@@ -312,7 +318,8 @@ function mount(table: HTMLTableElement, matrix: SheetRow[], verdicts: MatchStatu
         const active = header === th && direction;
         if (active) header.setAttribute("aria-sort", direction === 1 ? "ascending" : "descending");
         else header.removeAttribute("aria-sort");
-        header.querySelector(".grid-sort-mark")!.textContent = active ? (direction === 1 ? "↑" : "↓") : "";
+        const marker = header.querySelector(".grid-sort-mark");
+        if (marker) marker.textContent = active ? (direction === 1 ? "↑" : "↓") : "";
       }
       const ordered = entries.slice();
       if (direction)
@@ -324,7 +331,6 @@ function mount(table: HTMLTableElement, matrix: SheetRow[], verdicts: MatchStatu
       body.append(fragment);
       notifyView();
     };
-    const td = filterRow.insertCell();
     if (evaluation && column === headers.length - 1) return;
     const trigger = element("button", "전체");
     trigger.type = "button";

@@ -105,7 +105,7 @@ function syncPage() {
   const isRunView = page === "dashboard" || page === "validation";
   if (!isRunView && (previous === "dashboard" || previous === "validation"))
     window.recipeforgeConversationRecommendation.close();
-  const inWorkspace = page !== "settings" && page !== "datasets";
+  const inWorkspace = page !== "settings";
   if (!inWorkspace) {
     closeThreads();
     closeAgent(false);

@@ -1,5 +1,5 @@
 #workspace { grid-area: 2 / 2; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; min-height: 0; min-width: 0; }
-#work, .recommendation-page { grid-area: 1 / 1; }
+#work, #datasets, .recommendation-page { grid-area: 1 / 1; }
 #agent-panel { grid-area: 2 / 1; }
 @media (min-width: 1100px) {
   #workspace { grid-template-columns: minmax(0, 1fr) var(--side-panel-width, 360px); grid-template-rows: minmax(0, 1fr); }

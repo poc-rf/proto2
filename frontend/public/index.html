@@ -139,7 +139,7 @@
                 <table id="parameter-sheet" class="evaluation-sheet" aria-label="레시피 파라미터 비교">
                   <colgroup><col></colgroup>
                   <thead>
-                    <tr><th scope="col">파라미터</th><th scope="col">lot1</th><th scope="col">lot2</th><th scope="col">lot3</th><th scope="col">lot4</th><th scope="col">예측</th></tr>
+                    <tr data-sheet-headings><th scope="col">파라미터</th><th scope="col">lot1</th><th scope="col">lot2</th><th scope="col">lot3</th><th scope="col">lot4</th><th scope="col">예측</th></tr>
                     <tr class="grid-cd"><th scope="row">CD (nm)</th><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
                   </thead>
                   <tbody id="values" data-sheet-rows></tbody>
@@ -151,6 +151,40 @@
             </div>
           </div>
         </section>
+      </main>
+      <main id="datasets" tabindex="-1" aria-labelledby="dataset-page-heading" hidden>
+        <header class="workspace-header">
+          <h1 class="panel-title" id="dataset-page-heading" tabindex="-1">데이터셋</h1>
+          <p id="dataset-status" class="context" role="status"></p>
+          <button id="dataset-retry" class="plain" type="button" hidden>다시 불러오기</button>
+        </header>
+        <div class="eval grid-wrap" role="region" tabindex="0" aria-label="데이터셋 파라미터 스크롤 영역">
+          <table id="dataset-table" class="evaluation-sheet" aria-label="데이터셋 LOT별 파라미터">
+            <colgroup><col></colgroup>
+            <thead>
+              <tr data-sheet-toolbar>
+                <td>
+                  <div class="dataset-cell">
+                    <div class="dataset-search">
+                      <label class="dataset-search-label" for="dataset-recipe-search">
+                        <svg aria-hidden="true"><use href="#icon-panel-search"/></svg>
+                        <span>레시피 검색</span>
+                      </label>
+                      <input id="dataset-recipe-search" type="search" placeholder="레시피 검색 · 컬럼 추가" autocomplete="off" aria-controls="dataset-recipe-results" disabled>
+                      <ul id="dataset-recipe-results" aria-label="레시피 검색 결과" hidden></ul>
+                    </div>
+                    <ul id="dataset-added-recipes" aria-label="추가한 레시피" hidden></ul>
+                  </div>
+                </td>
+              </tr>
+              <tr data-sheet-headings><th scope="col">파라미터</th></tr>
+            </thead>
+            <tbody data-sheet-rows></tbody>
+            <tbody data-sheet-filter-empty hidden><tr><td>조건에 맞는 파라미터가 없습니다.</td></tr></tbody>
+            <tbody data-sheet-filler aria-hidden="true"></tbody>
+            <tfoot hidden></tfoot>
+          </table>
+        </div>
       </main>
       <aside class="side-panel agent-panel" id="agent-panel" data-side="right" aria-label="에이전트 대화 패널">
         <dialog id="agent-drawer" aria-labelledby="agent-heading" role="region" open>
@@ -207,31 +241,6 @@
         </dialog>
       </aside>
     </div>
-    <main id="datasets" tabindex="-1" aria-labelledby="dataset-page-heading" hidden>
-      <header class="workspace-header">
-        <h1 class="panel-title" id="dataset-page-heading" tabindex="-1">데이터셋</h1>
-      </header>
-      <section class="dataset-controls" aria-label="데이터셋 컬럼 관리">
-        <div class="dataset-search">
-          <label for="dataset-recipe-search">레시피 검색</label>
-          <input id="dataset-recipe-search" type="search" placeholder="Train·Test 레시피 이름" autocomplete="off" aria-controls="dataset-recipe-results" disabled>
-          <ul id="dataset-recipe-results" aria-label="레시피 검색 결과" hidden></ul>
-        </div>
-        <p id="dataset-status" class="context" role="status"></p>
-        <button id="dataset-retry" class="plain" type="button" hidden>다시 불러오기</button>
-        <ul id="dataset-added-recipes" aria-label="추가한 레시피" hidden></ul>
-      </section>
-      <div class="eval grid-wrap" role="region" tabindex="0" aria-label="데이터셋 파라미터 스크롤 영역">
-        <table id="dataset-table" class="evaluation-sheet" aria-label="데이터셋 LOT별 파라미터">
-          <colgroup><col></colgroup>
-          <thead><tr><th scope="col">파라미터</th></tr></thead>
-          <tbody data-sheet-rows></tbody>
-          <tbody data-sheet-filter-empty hidden><tr><td>조건에 맞는 파라미터가 없습니다.</td></tr></tbody>
-          <tbody data-sheet-filler aria-hidden="true"></tbody>
-          <tfoot hidden></tfoot>
-        </table>
-      </div>
-    </main>
     <main id="settings" aria-labelledby="settings-heading" hidden>
       <header class="workspace-header"><h1 class="panel-title" id="settings-heading" tabindex="-1">모델 설정</h1></header>
       <form id="settings-form" class="settings-layout">

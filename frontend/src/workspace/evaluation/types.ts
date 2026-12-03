@@ -19,6 +19,7 @@ export interface CdReading {
 }
 export interface SheetOptions {
   labels?: string[];
+  emptyColumns?: number;
   sources?: string[];
   cds?: (CdReading | null | undefined)[];
   evaluation?: boolean;
