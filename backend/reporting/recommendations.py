@@ -2,6 +2,7 @@
 
 from backend.agent.comparisons import number
 from backend.errors import WorkspaceError
+from src.pipelines.synthetic_cd import CD_COLUMN, CD_MAX_NM, CD_MIN_NM
 
 
 def lot4_report(evaluation: dict | None, changes: list[dict]) -> dict:
@@ -34,7 +35,9 @@ def search_report(search: dict, tolerance: float) -> dict:
 def report(comparison: dict) -> dict:
     if comparison["state"] not in {"fixed", "evaluated"}:
         raise WorkspaceError(404, "report_not_found", "추천을 확정한 뒤 보고서를 볼 수 있습니다.")
-    predicted = comparison["snapshot"]["cv_linewidth"]
+    legacy = comparison["cv_unit"] == "normalized"
+    minimum, maximum = (0, 1) if legacy else (CD_MIN_NM, CD_MAX_NM)
+    predicted = comparison["snapshot"]["cv_linewidth" if legacy else CD_COLUMN]
     target, tolerance = comparison["target"], comparison["tolerance"]
     provenance = comparison["prediction_snapshot"]["provenance"]["source_ref"]
     search = comparison.get("search")
@@ -57,7 +60,7 @@ def report(comparison: dict) -> dict:
             "target": {
                 "absolute_error_nm": number(abs(predicted - target)), "target_nm": number(target),
                 "predicted_nm": number(predicted), "tolerance_nm": number(tolerance),
-                "lower_nm": number(max(0, target - tolerance)), "upper_nm": number(min(1, target + tolerance)),
+                "lower_nm": number(max(minimum, target - tolerance)), "upper_nm": number(min(maximum, target + tolerance)),
                 "in_spec": abs(predicted - target) <= tolerance,
             },
             "lot4_matches": lot4_report(comparison.get("evaluation"), changes),

@@ -25,7 +25,7 @@ def read_input(args: Namespace) -> CvSynthesisRequest:
 
 
 def write_output(result: CvSynthesisResult) -> None:
-    print(f"Wrote {result.rows} synthetic CV rows to {result.output}")
+    print(f"Wrote {result.rows} synthetic CD rows to {result.output}")
 
 
 command = Command(
@@ -34,5 +34,5 @@ command = Command(
     configure=configure,
     read_input=read_input,
     write_output=write_output,
-    help="Append synthetic LOT-level CVs to the serialized data.",
+    help="Append synthetic LOT-level CD in nm to the serialized data.",
 )

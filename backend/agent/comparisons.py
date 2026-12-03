@@ -8,11 +8,12 @@ from uuid import uuid4
 from backend.errors import WorkspaceError
 from backend.ports import RecipeReader
 from backend.services import recommendation
+from src.pipelines.synthetic_cd import CD_COLUMN
 
 
-EXAMPLE_TARGET = 0.56
-EXAMPLE_TOLERANCE = 0.005
-EXAMPLE_QUERY = f"목표 합성 CV {EXAMPLE_TARGET:g}, 허용오차 {EXAMPLE_TOLERANCE:g}로 Train 레시피를 추천해줘."
+EXAMPLE_TARGET = 42.4
+EXAMPLE_TOLERANCE = 0.2
+EXAMPLE_QUERY = f"목표 합성 CD {EXAMPLE_TARGET:g} nm, 허용오차 ±{EXAMPLE_TOLERANCE:g} nm로 Train 레시피를 추천해줘."
 
 
 def timestamp() -> str:
@@ -40,7 +41,7 @@ def matches_value(value: str, baseline: str) -> bool:
 
 
 def table(columns: list[dict], readings: list[dict]) -> dict:
-    parameters = dict.fromkeys(key for row in readings for key in row if key.startswith(("mv_", "cv_")))
+    parameters = dict.fromkeys(key for row in readings for key in row if key.startswith("mv_"))
     return {
         "columns": columns,
         "rows": [
@@ -66,8 +67,8 @@ def column(split: str, recipe: dict, lot: dict, index: int, role: str) -> dict:
         **reference(recipe), "role": role, "lot": index,
         "provenance": {"source_ref": source_ref(split, recipe, lot["lot_id"])},
         "cd_nm": {
-            "value": display_value(lot.get("cv_linewidth")), "source": "synthetic",
-            "source_ref": "cv_linewidth", "unit": "normalized",
+            "value": display_value(lot.get(CD_COLUMN)), "source": "synthetic",
+            "source_ref": CD_COLUMN, "unit": "nm",
         },
     }
 
@@ -84,7 +85,7 @@ class ComparisonWorkflow:
             "revision": 1,
             "state": state,
             "updated_at": timestamp(),
-            "cv_unit": "normalized",
+            "cv_unit": "nm",
         }
 
     def rank(
@@ -93,7 +94,7 @@ class ComparisonWorkflow:
     ) -> dict:
         train = self.data.targets("train")
         if not train:
-            raise WorkspaceError(422, "empty_train", "Train에 합성 CV가 있는 레시피가 없습니다.")
+            raise WorkspaceError(422, "empty_train", "Train에 합성 CD가 있는 레시피가 없습니다.")
         test_refs = self.data.recipe_refs("test")
         if {recipe["recipe_id"] for recipe in test_refs} & {recipe["recipe_id"] for recipe in self.data.recipe_refs("train")}:
             raise WorkspaceError(422, "split_overlap", "Train과 Test의 레시피 ID가 겹칩니다.")
@@ -118,7 +119,7 @@ class ComparisonWorkflow:
             "target": target, "tolerance": tolerance, "question": question,
             "calibration_ids": sorted(calibration),
             "comparison_reply": [{
-                "text": f"목표 합성 CV {number(target)}에 가장 가까운 Train 시작 후보는 {ranked[0]['recipe_id']}입니다."
+                "text": f"목표 합성 CD {number(target)} nm에 가장 가까운 Train 시작 후보는 {ranked[0]['recipe_id']}입니다."
             }],
         }
 
@@ -155,7 +156,7 @@ class ComparisonWorkflow:
             sort_keys=True, allow_nan=False,
         ).encode()).hexdigest()
         prediction_source = {"source_ref": f"gp_bo:{digest}"}
-        cd = {"value": snapshot["cv_linewidth"], "source": "synthetic", "unit": "normalized",
+        cd = {"value": snapshot[CD_COLUMN], "source": "synthetic", "unit": "nm",
               "source_ref": evidence["model"]}
         col.update(role="prediction", method="gp_bo", seed_recipe=recipe, cd_nm=cd, provenance=prediction_source)
         return {
@@ -165,7 +166,7 @@ class ComparisonWorkflow:
                 **recipe, "kind": "gp_bo", "cd_nm": cd, "provenance": prediction_source,
             },
             "comparison_reply": [{
-                "text": f"{recipe['recipe_id']}의 최종 LOT에서 GP-BO로 합성 CV {number(snapshot['cv_linewidth'])}를 제안했습니다."
+                "text": f"{recipe['recipe_id']}의 최종 LOT에서 GP-BO로 합성 CD {number(snapshot[CD_COLUMN])} nm를 제안했습니다."
             }],
         }
 
@@ -208,7 +209,7 @@ class ComparisonWorkflow:
         rows = evaluation["rows"]
         matches = [
             [
-                "unavailable" if row["parameter_key"].startswith("cv_") or not cell or not row["cells"][-1]
+                "unavailable" if not cell or not row["cells"][-1]
                 else "within" if matches_value(cell["raw_value"], row["cells"][-1]["raw_value"]) else "outside"
                 for cell in row["cells"][:-1]
             ]

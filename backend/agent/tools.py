@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from backend.agent.comparisons import ComparisonWorkflow
 from backend.errors import missing_recipe
+from src.pipelines.synthetic_cd import CD_COLUMN, CD_MAX_NM, CD_MIN_NM, CD_SPAN_NM
 
 
 class ToolArguments(BaseModel):
@@ -28,8 +29,8 @@ class HistoryArguments(ToolArguments):
 
 
 class RecommendationArguments(ToolArguments):
-    target: float = Field(ge=0, le=1)
-    tolerance: float = Field(ge=0, le=1)
+    target: float = Field(ge=CD_MIN_NM, le=CD_MAX_NM, description="Target CD in nm")
+    tolerance: float = Field(ge=0, le=CD_SPAN_NM, description="CD tolerance in nm")
 
 
 class CompareArguments(ToolArguments):
@@ -94,15 +95,15 @@ def search_parameters(context: ToolContext, args: ParameterArguments) -> dict:
         raise ValueError("검색할 파라미터 이름을 입력하세요.")
     matches = [
         name for name in context.workflow.data.names(args.split)
-        if name.startswith(("mv_", "cv_")) and query in name.casefold()
+        if (name.startswith("mv_") or name == CD_COLUMN) and query in name.casefold()
     ]
     return {"matches": matches[:40], "total": len(matches)}
 
 
 def recipe_history(context: ToolContext, args: HistoryArguments) -> dict:
     names = list(dict.fromkeys(args.parameters))
-    if any(not name.startswith(("mv_", "cv_")) for name in names):
-        raise ValueError("파라미터는 mv_ 또는 cv_ 이름이어야 합니다.")
+    if any(not name.startswith("mv_") and name != CD_COLUMN for name in names):
+        raise ValueError("파라미터는 mv_ 이름 또는 cd_nm이어야 합니다.")
     lots = context.workflow.data.history(args.split, args.recipe_id, names)
     return {"split": args.split, "recipe_id": args.recipe_id, "lots": lots}
 
@@ -112,7 +113,7 @@ def rank_recipes(context: ToolContext, args: RecommendationArguments) -> dict:
         context.conversation_id, context.request_id, args.target, args.tolerance, context.question,
     )
     context.comparisons.append(result)
-    return {"comparison_id": result["comparison_id"], "scores": result["scores"][:8], "unit": "normalized"}
+    return {"comparison_id": result["comparison_id"], "scores": result["scores"][:8], "unit": "nm"}
 
 
 def compare_train_recipes(context: ToolContext, args: CompareArguments) -> dict:
@@ -127,14 +128,14 @@ def compare_train_recipes(context: ToolContext, args: CompareArguments) -> dict:
 
 TOOLS = (
     FunctionTool(
-        "ask_recipe_goal", "Ask the user for a normalized [0, 1] CV target when missing.",
+        "ask_recipe_goal", "Ask the user for a CD target in nm when missing.",
         GoalArguments, ask_recipe_goal,
     ),
     FunctionTool(
         "dataset_summary", "List IDs and count recipes in Train or Test.", DatasetArguments, dataset_summary,
     ),
     FunctionTool(
-        "search_parameters", "Find recorded MV or synthetic CV field names by substring.",
+        "search_parameters", "Find recorded MV or synthetic CD field names by substring.",
         ParameterArguments, search_parameters,
     ),
     FunctionTool(
@@ -143,7 +144,7 @@ TOOLS = (
     ),
     FunctionTool(
         "rank_recipes",
-        "Rank Train lot4 seeds for a normalized linewidth target. The app resolves the holdout dataset.",
+        "Rank Train lot4 seeds for a CD target and tolerance in nm. The app resolves the holdout dataset.",
         RecommendationArguments, rank_recipes,
     ),
     FunctionTool(

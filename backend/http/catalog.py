@@ -8,6 +8,7 @@ from fastapi import APIRouter
 
 from backend.adapters.dataset_catalog import DEFAULT_ID, DatasetCatalog
 from backend.agent.comparisons import EXAMPLE_QUERY
+from src.pipelines.synthetic_cd import CD_COLUMN
 
 
 def routes(catalog: DatasetCatalog, frontend: Path) -> APIRouter:
@@ -23,7 +24,7 @@ def routes(catalog: DatasetCatalog, frontend: Path) -> APIRouter:
         return {"items": [{
             **scope, "label": "포토공정" if scope["scenario_id"] == DEFAULT_ID else scope["scenario_id"],
             "layer": "photolithography",
-            "cv": "cv_linewidth", "unit": "normalized",
+            "cv": CD_COLUMN, "unit": "nm",
             "reference_count": len(data.recipe_refs("train")), "test_count": len(data.recipe_refs("test")),
             "example_query": EXAMPLE_QUERY,
         } for scope, data in catalog.published()]}

@@ -42,7 +42,7 @@ class WorkspaceTests(unittest.TestCase):
                     "mv_example": [0.45, 0.5, 0.55, 0.6][lot - 1],
                     "mv_expose_field_r01_c01_exposure_dose": 0.45,
                     "mv_expose_field_r01_c01_focus_offset": 0.45,
-                    "cv_linewidth": 0.45 + (i + 1) / 10000,
+                    "cd_nm": 38 + (i + 1) / 250,
                 }
                 for i, name in enumerate(names) for lot in range(1, 5)
             ]), self.processed / f"data_{split}.parquet")
@@ -87,6 +87,7 @@ class WorkspaceTests(unittest.TestCase):
             path = "/api/comparisons/" + conversation["messages"][-1]["comparison_id"]
             ranked = self.client.get(path).json()
             self.assertEqual(ranked["state"], "ranked")
+            self.assertEqual((ranked["target"], ranked["tolerance"], ranked["cv_unit"]), (42.4, 0.2, "nm"))
             self.assertEqual(ranked["test_recipe"]["recipe_id"], "test-a")
             self.assertEqual(history_calls, [])
 
@@ -103,6 +104,7 @@ class WorkspaceTests(unittest.TestCase):
             result = confirmation.json()
             self.assertEqual(result["state"], "evaluated")
             self.assertEqual([column["lot"] for column in result["evaluation"]["columns"][:4]], [1, 2, 3, 4])
+            self.assertTrue(all(column["cd_nm"]["unit"] == "nm" for column in result["evaluation"]["columns"]))
             self.assertEqual(history_calls.count("test"), 1)
 
     def test_named_test_dataset_is_selected_and_pinned_through_confirmation(self):
@@ -160,7 +162,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual((catalog["reference_count"], catalog["test_count"]), (8, 2))
         request = {"kind": "text", "request_id": "msg", "expected_revision": 0, "text": "Recommend"}
         with patch.object(ResponsesProvider, "create_response", side_effect=[
-            call("rank_recipes", {"target": 0.5, "tolerance": 0.003}),
+            call("rank_recipes", {"target": 40, "tolerance": 0.12}),
             message("Train-a is closest."),
         ]) as provider:
             response = self.send(**request)
@@ -201,7 +203,7 @@ class WorkspaceTests(unittest.TestCase):
             proposed = change("candidate", 1, **ranked["eligible"][0])
             self.assertEqual(proposed["state"], "proposed")
             self.assertEqual(proposed["prediction_snapshot"]["kind"], "gp_bo")
-            self.assertAlmostEqual(proposed["prediction_snapshot"]["cd_nm"]["value"], 0.5, delta=0.003)
+            self.assertAlmostEqual(proposed["prediction_snapshot"]["cd_nm"]["value"], 40, delta=0.12)
             self.assertNotIn("evaluation", proposed)
             self.assertEqual(ranked["test_recipe"]["recipe_id"], "test-a")
             self.assertNotIn("test", history_calls)
@@ -211,7 +213,9 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(len(evaluated["evaluation"]["columns"]), 5)
         self.assertTrue(all(row["total"] == 3 for row in evaluated["evaluation"]["scores"]))
         report = self.client.get("/api/workspace/recommendations/" + comparison_id).json()
-        self.assertEqual(report["cv_unit"], "normalized")
+        self.assertEqual(report["cv_unit"], "nm")
+        target = report["result_analysis"]["target"]
+        self.assertEqual((target["lower_nm"], target["upper_nm"]), ("39.88", "40.12"))
         stages = report["validation"]["modules"]
         self.assertEqual(stages["physics_round_trip"]["status"], "pass")
         self.assertEqual(stages["grounding"]["status"], "pass")
@@ -237,14 +241,14 @@ class WorkspaceTests(unittest.TestCase):
             "protocol": "openai_compatible", "auth_ref": None,
         }).status_code, 422)
         with patch.object(ResponsesProvider, "create_response", side_effect=[
-            call("ask_recipe_goal", {"prompt": "Select a normalized value"}), message("Select a normalized value"),
+            call("ask_recipe_goal", {"prompt": "Select a CD in nm"}), message("Select a CD in nm"),
             message("Confirmed"),
         ]):
             first = self.send(kind="text", request_id="question", expected_revision=0, text="Recommend")
             pending = first.json()
             self.assertEqual(pending["state"], "awaiting_answer")
             updated = self.send(kind="answer", request_id="answer", expected_revision=1,
-                                question_id=pending["question_id"], value="0.5")
+                                question_id=pending["question_id"], value="40")
             self.assertEqual(updated.status_code, 200, updated.text)
         self.assertEqual(updated.json()["state"], "ready")
 
@@ -255,12 +259,12 @@ class RecommendationVerificationTests(unittest.TestCase):
             "mv_expose_field_r01_c01_exposure_dose": 0.4,
             "mv_expose_field_r01_c01_focus_offset": 0.4,
         }
-        snapshot, evidence = proposal(seed, 0.45, 0.003)
-        report = validate(snapshot, seed, evidence, [], 0.45, 0.003)["modules"]
+        snapshot, evidence = proposal(seed, 38, 0.12)
+        report = validate(snapshot, seed, evidence, [], 38, 0.12)["modules"]
         self.assertEqual(report["physics_round_trip"]["status"], "pass")
         self.assertEqual(report["conformal"]["status"], "not_evaluated")
-        snapshot["cv_linewidth"] += 0.01
-        report = validate(snapshot, seed, evidence, [], 0.45, 0.003)["modules"]
+        snapshot["cd_nm"] += 0.4
+        report = validate(snapshot, seed, evidence, [], 38, 0.12)["modules"]
         self.assertEqual(report["physics_round_trip"]["status"], "fail")
         self.assertEqual(report["conformal"]["status"], "not_evaluated")
 

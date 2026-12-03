@@ -2,12 +2,12 @@
 
 from hashlib import sha256
 from math import erfc, exp, fsum, isfinite, pi, sqrt
-from statistics import mean
 
 from backend.errors import WorkspaceError
+from src.pipelines.synthetic_cd import CD_COLUMN, CD_MAX_NM, CD_MIN_NM, cd_change_nm, exposure_groups, linewidth_nm
 
-RULE = "gp-bo-exposure-v1"
-MODEL = "normalized-exposure-v1"
+RULE = "gp-bo-exposure-nm-v2"
+MODEL = "synthetic-cd-nm-v2"
 COVERAGE = 0.80
 STEPS = (-0.08, -0.04, -0.02, -0.01, 0.0, 0.01, 0.02, 0.04, 0.08)
 BUDGET = 20
@@ -18,27 +18,6 @@ def split_train(recipe_ids: list[str]) -> tuple[set[str], set[str]]:
     ordered = sorted(set(recipe_ids), key=lambda recipe: sha256(recipe.encode()).digest())
     count = max(0, min(len(ordered) - 1, max(4, len(ordered) // 2)))
     return set(ordered[count:]), set(ordered[:count])
-
-
-def exposure_groups(values: dict) -> tuple[list[str], list[str]]:
-    groups = tuple(
-        sorted(name for name in values if name.startswith("mv_expose_field_") and name.endswith(suffix))
-        for suffix in ("_exposure_dose", "_focus_offset")
-    )
-    if not all(groups):
-        raise ValueError("노광량과 초점 오프셋에 해당하는 포토공정 MV가 필요합니다.")
-    return groups
-
-
-def linewidth(values: dict) -> float:
-    dose, focus = exposure_groups(values)
-    if any(
-        type(values[name]) not in (int, float) or not isfinite(values[name]) or not 0 <= values[name] <= 1
-        for name in dose + focus
-    ):
-        raise ValueError("정규화된 노광량과 초점 오프셋은 0~1 범위여야 합니다.")
-    # The forward model corresponds to the noise-free response of the generated dataset.
-    return fsum((0.7 * mean(values[name] for name in dose), 0.3 * mean(values[name] for name in focus)))
 
 
 def kernel(left: Point, right: Point) -> float:
@@ -86,8 +65,8 @@ class GaussianProcess:
 
 def proposal(seed: dict, target: float, tolerance: float) -> tuple[dict, dict]:
     try:
-        start = linewidth(seed)
         groups = exposure_groups(seed)
+        start = linewidth_nm(seed, groups)
     except ValueError as error:
         raise WorkspaceError(422, "unsupported_process_model", str(error)) from error
     offsets = [
@@ -106,14 +85,14 @@ def proposal(seed: dict, target: float, tolerance: float) -> tuple[dict, dict]:
             break
         point = gp.propose(candidates)
         candidates.remove(point)
-        cv = fsum((start, 0.7 * point[0], 0.3 * point[1]))
+        cv = start + cd_change_nm(point)
         error = abs(cv - target)
         gp.observe(point, error)
         if (error, sum(abs(offset) for offset in point)) < (best_loss, sum(abs(offset) for offset in best_point)):
             best_point, best_cv, best_loss, best_trial = point, cv, error, trial
         trace.append({"trial": trial, "offsets": list(point), "cv": cv, "error": error, "best_error": best_loss})
 
-    snapshot = {name: value for name, value in seed.items() if not name.startswith("cv_")}
+    snapshot = {name: value for name, value in seed.items() if name != CD_COLUMN}
     changes = []
     for offset, group in zip(best_point, groups, strict=True):
         if offset:
@@ -121,7 +100,7 @@ def proposal(seed: dict, target: float, tolerance: float) -> tuple[dict, dict]:
                 value = seed[name] + offset
                 snapshot[name] = value
                 changes.append({"parameter_key": name, "before": str(seed[name]), "after": str(value)})
-    snapshot["cv_linewidth"] = best_cv
+    snapshot[CD_COLUMN] = best_cv
     return snapshot, {"rule": RULE, "model": MODEL, "trace": trace, "changes": changes, "best_trial": best_trial}
 
 
@@ -135,11 +114,11 @@ def stage(item: dict, **details) -> dict:
 
 
 def residual(lot: dict) -> float | None:
-    observed = lot.get("cv_linewidth")
-    if type(observed) not in (int, float) or not isfinite(observed) or not 0 <= observed <= 1:
+    observed = lot.get(CD_COLUMN)
+    if type(observed) not in (int, float) or not isfinite(observed) or not CD_MIN_NM <= observed <= CD_MAX_NM:
         return None
     try:
-        return abs(observed - linewidth(lot))
+        return abs(observed - linewidth_nm(lot, exposure_groups(lot)))
     except ValueError:
         return None
 
@@ -167,11 +146,11 @@ def conformal(snapshot: dict, calibration: list[tuple[str, dict]], target: float
     if rank > count:
         return stage(check("conformal_sample", None, "유한한 80% 구간에 필요한 Train 보정 레시피가 부족합니다."), **details)
     radius = sorted(residual for _, residual in residuals)[rank - 1]
-    center = snapshot["cv_linewidth"]
-    lower, upper = max(0, center - radius), min(1, center + radius)
-    contained = max(0, target - tolerance) <= lower <= upper <= min(1, target + tolerance)
+    center = snapshot[CD_COLUMN]
+    lower, upper = max(CD_MIN_NM, center - radius), min(CD_MAX_NM, center + radius)
+    contained = max(CD_MIN_NM, target - tolerance) <= lower <= upper <= min(CD_MAX_NM, target + tolerance)
     return stage(
-        check("interval_within_target", contained, "80% 합성 CV 예측구간이 목표 허용 범위에 포함되는지 확인했습니다."),
+        check("interval_within_target", contained, "80% 합성 CD 예측구간이 목표 허용 범위에 포함되는지 확인했습니다."),
         radius_nm=str(radius), interval_nm=[str(lower), str(upper)], **details,
     )
 
@@ -181,25 +160,27 @@ def validate(
     target: float, tolerance: float,
 ) -> dict:
     try:
-        replay = linewidth(snapshot)
+        replay = linewidth_nm(snapshot, exposure_groups(snapshot))
     except ValueError:
         replay = None
-    round_trip = replay is not None and evidence["model"] == MODEL and abs(replay - snapshot["cv_linewidth"]) <= 1e-9
-    expected = {name: value for name, value in seed.items() if not name.startswith("cv_")}
+    round_trip = replay is not None and evidence["model"] == MODEL and abs(replay - snapshot[CD_COLUMN]) <= 1e-9
+    expected = {name: value for name, value in seed.items() if name != CD_COLUMN}
     declared = {change["parameter_key"]: change for change in evidence["changes"]}
     actual = {name for name in expected if snapshot.get(name) != expected[name]}
+    adjustable = {name for group in exposure_groups(snapshot) for name in group} if replay is not None else set()
     grounded = (
-        snapshot.keys() - {"cv_linewidth"} == expected.keys()
+        snapshot.keys() - {CD_COLUMN} == expected.keys()
         and actual == declared.keys()
+        and actual <= adjustable
         and all(str(expected[name]) == declared[name]["before"] and str(snapshot[name]) == declared[name]["after"]
-                and name.startswith("mv_expose_field_") for name in actual)
+                for name in actual)
     )
     return {
         "rule_version": RULE,
         "modules": {
             "grounding": stage(check("train_seed", grounded, "고정한 변경 목록을 Train 최종 LOT와 추천 설정에 대조했습니다.")),
             "physics_round_trip": stage(
-                check("forward_replay", round_trip, "고정 MV에서 합성 노광 응답을 다시 계산해 추천 CV와 대조했습니다."),
+                check("forward_replay", round_trip, "고정 MV에서 합성 노광 응답을 다시 계산해 추천 CD와 대조했습니다."),
                 recomputed_cd_nm=str(replay) if replay is not None else None, observation_source="synthetic",
             ),
             "conformal": conformal(snapshot, calibration, target, tolerance) if round_trip else stage(

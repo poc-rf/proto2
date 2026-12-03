@@ -9,7 +9,8 @@ def present(comparison: dict) -> dict:
     result = {key: value for key, value in comparison.items() if key not in {"snapshot", "references", "test_refs", "calibration_ids", "search"}}
     surface = f"comparison_{comparison['comparison_id']}_{comparison['revision']}"
     if comparison["state"] == "ranked":
-        options = [f"{r['recipe_id']} · {r['representative_cd_nm']}" for r in comparison["scores"]]
+        unit = " nm" if comparison["cv_unit"] == "nm" else ""
+        options = [f"{r['recipe_id']} · {r['representative_cd_nm']}{unit}" for r in comparison["scores"]]
         result["candidate_a2ui_messages"] = surfaces.surface(
             surface,
             [surfaces.picker("selection", "추천에 사용할 Train 레시피", options),

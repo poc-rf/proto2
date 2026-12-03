@@ -8,6 +8,7 @@ from pyarrow import parquet
 
 from backend.adapters.dataset_sheet import DATASET_FILES
 from backend.errors import missing_recipe
+from src.pipelines.synthetic_cd import CD_COLUMN
 
 
 @dataclass(frozen=True)
@@ -47,7 +48,7 @@ class RecipeData:
         return table.sort_by("lot_id").to_pylist()
 
     def targets(self, split: str) -> list[dict]:
-        table = parquet.read_table(self.path(split), columns=["recipe_id", "lot_id", "cv_linewidth"])
+        table = parquet.read_table(self.path(split), columns=["recipe_id", "lot_id", CD_COLUMN])
         ordered = table.sort_by("lot_id")
         last_by_recipe = {}
         for recipe, lot, cv in zip(*(column.to_pylist() for column in ordered.columns)):

@@ -32,12 +32,12 @@ class DataSynthesisTests(unittest.TestCase):
         parquet.write_table(pa.Table.from_pylist(rows), self.source)
         return data_synthesis.run(CvSynthesisRequest(self.source, self.output))
 
-    def test_preserves_input_and_appends_cv_responses(self):
+    def test_preserves_mv_input_and_appends_one_cd_in_nm(self):
         self.assertEqual(self.run_synthesis([self.lot]), Completed(CvSynthesisResult(self.output, 1)))
         source = parquet.read_table(self.source)
         output = parquet.read_table(self.output)
         self.assertEqual(output.column_names, [
-            *source.column_names, "cv_linewidth", "cv_overlay_error", "cv_resist_thickness",
+            *source.column_names, "cd_nm",
         ])
         self.assertTrue(output.select(source.column_names).equals(source, check_metadata=True))
         before, = output.to_pylist()
@@ -47,9 +47,8 @@ class DataSynthesisTests(unittest.TestCase):
 
         self.run_synthesis([{**self.lot, "mv_expose_dose_01": 0.6}])
         after, = parquet.read_table(self.output).to_pylist()
-        self.assertAlmostEqual(after["cv_linewidth"] - before["cv_linewidth"], 0.14)
-        self.assertEqual(after["cv_overlay_error"], before["cv_overlay_error"])
-        self.assertEqual(after["cv_resist_thickness"], before["cv_resist_thickness"])
+        self.assertAlmostEqual(before["cd_nm"], 38.4, delta=0.08)
+        self.assertAlmostEqual(after["cd_nm"] - before["cd_nm"], 5.6)
 
     def test_duplicate_lot_is_rejected_and_existing_cv_is_preserved(self):
         self.assertIsInstance(self.run_synthesis([self.lot]), Completed)
@@ -61,12 +60,14 @@ class DataSynthesisTests(unittest.TestCase):
         self.assertIn("duplicate recipe_id/lot_id", str(result.error))
         self.assertEqual(self.output.read_bytes(), before)
 
-    def test_existing_cv_columns_are_rejected(self):
-        result = self.run_synthesis([{**self.lot, "cv_linewidth": 0.9}])
+    def test_existing_observation_columns_are_rejected(self):
+        for column in ("cd_nm", "cv_linewidth", "cv_overlay_error"):
+            with self.subTest(column=column):
+                result = self.run_synthesis([{**self.lot, column: 0.9}])
 
-        self.assertIsInstance(result, Failed)
-        self.assertIn("cv_linewidth", str(result.error))
-        self.assertFalse(self.output.exists())
+                self.assertIsInstance(result, Failed)
+                self.assertIn(column, str(result.error))
+                self.assertFalse(self.output.exists())
 
     def test_missing_mv_family_is_rejected(self):
         self.lot.pop("mv_expose_dose_01")

@@ -64,8 +64,9 @@ class CommandTests(unittest.TestCase):
         processed = self.workdir / "data/processed"
         train = parquet.read_table(processed / "data_train.parquet")
         test = parquet.read_table(processed / "data_test.parquet")
-        self.assertEqual(train.column_names, [*header, "cv_linewidth", "cv_overlay_error", "cv_resist_thickness"])
+        self.assertEqual(train.column_names, [*header, "cd_nm"])
         self.assertEqual(test.schema, train.schema)
+        self.assertTrue(all(20 <= cd <= 60 for table in (train, test) for cd in table["cd_nm"].to_pylist()))
         self.assertEqual((train.num_rows, test.num_rows), (32, 8))
         self.assertTrue(set(train["recipe_id"].to_pylist()).isdisjoint(test["recipe_id"].to_pylist()))
 
