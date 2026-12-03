@@ -71,7 +71,7 @@ function renderAdded() {
     return item;
   });
   added.replaceChildren(...items);
-  added.hidden = items.length === 0;
+  byId("dataset-added-row").hidden = items.length === 0;
 }
 
 function renderResults() {

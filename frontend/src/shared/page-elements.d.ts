@@ -53,6 +53,7 @@ export interface PageElements {
   "dashboard-validation-heading": "h2";
   "dashboard-validation-panels": "div";
   "dataset-added-recipes": "ul";
+  "dataset-added-row": "tr";
   "dataset-link": "button";
   "dataset-page-heading": "h1";
   "dataset-recipe-results": "ul";

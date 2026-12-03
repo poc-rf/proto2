@@ -13,7 +13,7 @@ function create(table: HTMLTableElement) {
   const emptyResult = table.querySelector<HTMLTableSectionElement>("[data-sheet-filter-empty]")!;
   const scroll = table.parentElement!;
   const head = table.tHead!;
-  const toolbar = head.querySelector<HTMLTableRowElement>("[data-sheet-toolbar]");
+  const toolbars = Array.from(head.querySelectorAll<HTMLTableRowElement>("[data-sheet-toolbar]"));
 
   function renderRows(matrix: SheetRow[], matches: MatchStatus[][], predictionOnly: boolean, emptyColumns: number) {
     const rows = document.createDocumentFragment();
@@ -55,13 +55,18 @@ function create(table: HTMLTableElement) {
         emptyResult.offsetHeight,
     );
     const count = Math.ceil(remaining / 32);
-    const width = head.querySelector<HTMLTableRowElement>("[data-sheet-headings]")!.cells.length;
+    const columns = Array.from(head.querySelector<HTMLTableRowElement>("[data-sheet-headings]")!.cells);
+    const width = columns.length;
     if (filler.rows.length && filler.rows[0].cells.length !== width) filler.replaceChildren();
     while (filler.rows.length > count) filler.deleteRow(-1);
     while (filler.rows.length < count) {
       const row = filler.insertRow();
       for (let i = 0; i < width; i++) row.insertCell();
     }
+    for (const row of filler.rows)
+      columns.forEach((column, index) => {
+        row.cells[index].toggleAttribute("data-sheet-placeholder", column.hasAttribute("data-sheet-placeholder"));
+      });
     filler.style.setProperty("--last-grid-height", (remaining % 32 || 32) + "px");
   }
 
@@ -152,7 +157,7 @@ function create(table: HTMLTableElement) {
   ) {
     table.toggleAttribute("data-evaluation", evaluation);
     table.style.minWidth = labels.length > 5 ? (labels.length + 1) * 112 + "px" : "";
-    for (const row of Array.from(head.rows)) if (row !== toolbar) row.remove();
+    for (const row of Array.from(head.rows)) if (!toolbars.includes(row)) row.remove();
     const heading = head.insertRow();
     heading.dataset.sheetHeadings = "";
     const placeholders = Array.from({ length: emptyColumns }, () => "");
@@ -173,7 +178,7 @@ function create(table: HTMLTableElement) {
       heading.append(th);
     }
     if (showCD) renderCD(labels, sources, cds);
-    if (toolbar) toolbar.cells[0].colSpan = heading.cells.length;
+    for (const toolbar of toolbars) toolbar.cells[0].colSpan = heading.cells.length;
     emptyResult.rows[0].cells[0].colSpan = heading.cells.length;
     table.tFoot!.replaceChildren();
     table.tFoot!.hidden = !evaluation;
