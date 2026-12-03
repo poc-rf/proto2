@@ -1,6 +1,8 @@
 """Generate synthetic display photolithography recipe histories as MV-only CSV."""
 
 import csv
+import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from random import Random
@@ -9,24 +11,7 @@ from typing import TextIO, Union
 from pipelines.artifact_io import atomic_output_path
 from pipelines.pipeline import Pipeline
 
-# Each family has 50 virtual channels. Values are normalized synthetic settings.
-MV_FAMILIES = (
-    ("clean", ("spray_pressure", "rinse_flow", "brush_speed", "air_flow", "dwell_time")),
-    ("coat", ("resist_flow", "slit_gap", "scan_speed", "pump_speed", "dispense_time")),
-    ("soft_bake", ("plate_temperature", "heater_power", "exhaust_flow", "dwell_time", "gap")),
-    ("align", ("stage_x_offset", "stage_y_offset", "stage_rotation", "scan_speed", "settle_time")),
-    ("expose", ("dose", "focus_offset", "scan_speed", "shutter_time", "lamp_power")),
-    ("post_exposure_bake", ("plate_temperature", "heater_power", "exhaust_flow", "dwell_time", "gap")),
-    ("develop", ("developer_flow", "spray_pressure", "nozzle_speed", "dwell_time", "bath_temperature")),
-    ("rinse_dry", ("rinse_flow", "air_pressure", "air_temperature", "scan_speed", "dwell_time")),
-)
-
-MV_COLUMNS = tuple(
-    f"mv_{stage}_{family}_{channel:02d}"
-    for stage, families in MV_FAMILIES
-    for family in families
-    for channel in range(1, 51)
-)
+MV_CATALOG = Path(__file__).resolve().parents[3] / "docs/display-photolithography-parameters.json"
 TUNED_MVS_PER_RECIPE = 12
 DEFAULT_RAW_OUTPUT = Path("data/raw/generated.csv")
 
@@ -47,24 +32,41 @@ def validate_request(request: GenerationRequest) -> GenerationRequest:
     return request
 
 
+def read_mv_columns() -> tuple[str, ...]:
+    catalog = json.loads(MV_CATALOG.read_text(encoding="utf-8"))
+    columns = tuple(name for family in catalog["families"] for name in family["field_ids"])
+    if len(columns) != 2000 or any(
+        not isinstance(name, str) or not re.fullmatch(r"mv_[a-z0-9]+(?:_[a-z0-9]+)+", name)
+        for name in columns
+    ) or len(set(columns)) != len(columns):
+        raise ValueError("photolithography catalog must contain 2,000 unique MV field IDs")
+    return columns
+
+
 def write_recipe_history(request: GenerationRequest) -> int:
+    mv_columns = read_mv_columns()
     if isinstance(request.output, Path):
         recipe_prefix = f"{request.output.stem}_recipe"
         with atomic_output_path(request.output) as temporary:
             with temporary.open("w", encoding="utf-8", newline="") as stream:
-                return write_csv(request, stream, recipe_prefix)
-    return write_csv(request, request.output, "recipe")
+                return write_csv(request, stream, recipe_prefix, mv_columns)
+    return write_csv(request, request.output, "recipe", mv_columns)
 
 
-def write_csv(request: GenerationRequest, output: TextIO, recipe_prefix: str) -> int:
+def write_csv(
+    request: GenerationRequest,
+    output: TextIO,
+    recipe_prefix: str,
+    mv_columns: tuple[str, ...],
+) -> int:
     rng = Random(request.seed)
     writer = csv.writer(output, lineterminator="\n")
-    writer.writerow(("recipe_id", "lot_id", *MV_COLUMNS))
+    writer.writerow(("recipe_id", "lot_id", *mv_columns))
 
     for recipe_number in range(1, request.recipes + 1):
         recipe_id = f"{recipe_prefix}_{recipe_number:04d}"
-        settings = [rng.uniform(0.2, 0.8) for _ in MV_COLUMNS]
-        tuned_indices = rng.sample(range(len(MV_COLUMNS)), TUNED_MVS_PER_RECIPE)
+        settings = [rng.uniform(0.2, 0.8) for _ in mv_columns]
+        tuned_indices = rng.sample(range(len(mv_columns)), TUNED_MVS_PER_RECIPE)
         responses = [(index, rng.choice((-1, 1))) for index in tuned_indices]
         residual = rng.choice((-1, 1)) * rng.uniform(0.08, 0.20)
 
