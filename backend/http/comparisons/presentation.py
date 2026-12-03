@@ -6,7 +6,7 @@ from backend.errors import missing_recipe
 
 
 def present(comparison: dict) -> dict:
-    result = {key: value for key, value in comparison.items() if key not in {"snapshot", "references", "test_refs"}}
+    result = {key: value for key, value in comparison.items() if key not in {"snapshot", "references", "test_refs", "calibration_ids", "search"}}
     surface = f"comparison_{comparison['comparison_id']}_{comparison['revision']}"
     if comparison["state"] == "ranked":
         options = [f"{r['recipe_id']} · {r['representative_cd_nm']}" for r in comparison["scores"]]

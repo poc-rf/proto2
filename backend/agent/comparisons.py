@@ -1,10 +1,13 @@
 """Rank Train recipes, freeze a recipe snapshot and evaluate against held-out LOTs."""
 
+import json
 from datetime import datetime, timezone
+from hashlib import sha256
 from uuid import uuid4
 
-from backend.ports import RecipeReader
 from backend.errors import WorkspaceError, missing_recipe
+from backend.ports import RecipeReader
+from backend.services import recommendation
 
 
 def timestamp() -> str:
@@ -87,12 +90,16 @@ class ComparisonWorkflow:
         if not train:
             raise WorkspaceError(422, "empty_train", "Train에 합성 CV가 있는 레시피가 없습니다.")
         test_refs = {recipe["recipe_id"]: recipe for recipe in self.data.recipe_refs("test")}
-        if test_refs.keys() & {recipe["recipe_id"] for recipe in train}:
+        if test_refs.keys() & {recipe["recipe_id"] for recipe in self.data.recipe_refs("train")}:
             raise WorkspaceError(422, "split_overlap", "Train과 Test의 레시피 ID가 겹칩니다.")
         test = test_refs.get(test_recipe_id) if test_recipe_id else None
         if test_recipe_id and not test:
             raise missing_recipe()
-        ranked = sorted(train, key=lambda recipe: (abs(recipe["value"] - target), recipe["recipe_id"]))
+        eligible, calibration = recommendation.split_train([recipe["recipe_id"] for recipe in train])
+        ranked = sorted(
+            (recipe for recipe in train if recipe["recipe_id"] in eligible),
+            key=lambda recipe: (abs(recipe["value"] - target), recipe["recipe_id"]),
+        )
         scores = [
             {
                 **reference(recipe), "representative_cd_nm": number(recipe["value"]),
@@ -105,8 +112,9 @@ class ComparisonWorkflow:
             "agent_tool": "recommend", "scores": scores, "eligible": [reference(row) for row in scores],
             "table": {"columns": [], "rows": []}, "test_recipe": test, "test_refs": list(test_refs.values()),
             "target": target, "tolerance": tolerance, "question": question,
+            "calibration_ids": sorted(calibration),
             "comparison_reply": [{
-                "text": f"목표 합성 CV {number(target)}에 가장 가까운 Train lot4는 {ranked[0]['recipe_id']}입니다."
+                "text": f"목표 합성 CV {number(target)}에 가장 가까운 Train 시작 후보는 {ranked[0]['recipe_id']}입니다."
             }],
         }
 
@@ -131,18 +139,42 @@ class ComparisonWorkflow:
         if recipe not in comparison.get("eligible", []):
             raise WorkspaceError(422, "candidate_invalid", "현재 비교의 Train 후보를 선택하세요.")
         col, lot = self.train_lot(recipe)
-        col["role"] = "prediction"
+        snapshot, evidence = recommendation.proposal(lot, comparison["target"], comparison["tolerance"])
+        digest = sha256(json.dumps(
+            {"seed": col["provenance"]["source_ref"], "snapshot": snapshot, "rule": evidence["rule"]},
+            sort_keys=True, allow_nan=False,
+        ).encode()).hexdigest()
+        prediction_source = {"source_ref": f"gp_bo:{digest}"}
+        cd = {"value": snapshot["cv_linewidth"], "source": "synthetic", "unit": "normalized",
+              "source_ref": evidence["model"]}
+        col.update(role="prediction", method="gp_bo", seed_recipe=recipe, cd_nm=cd, provenance=prediction_source)
         return {
             **comparison, "state": "proposed", "candidate": recipe,
-            "table": table([col], [lot]), "snapshot": lot,
+            "table": table([col], [snapshot]), "snapshot": snapshot, "search": evidence,
             "prediction_snapshot": {
-                **recipe, "kind": "train_lot4", "cd_nm": col["cd_nm"], "provenance": col["provenance"],
+                **recipe, "kind": "gp_bo", "cd_nm": cd, "provenance": prediction_source,
             },
-            "comparison_reply": [{"text": f"{recipe['recipe_id']}의 최종 LOT를 추천안으로 저장했습니다."}],
+            "comparison_reply": [{
+                "text": f"{recipe['recipe_id']}의 최종 LOT에서 GP-BO로 합성 CV {number(snapshot['cv_linewidth'])}를 제안했습니다."
+            }],
         }
 
     def confirm(self, comparison: dict) -> dict:
         updated = {**comparison, "state": "fixed"}
+        if "search" in updated:
+            version = updated["candidate"]["recipe_version"]
+            if self.data.version("train") != version:
+                raise WorkspaceError(409, "dataset_changed", "Train 데이터가 바뀌었습니다. 새 비교를 실행하세요.")
+            _, seed = self.train_lot(updated["candidate"])
+            calibration = [
+                (recipe_id, self.data.history("train", recipe_id)[-1])
+                for recipe_id in updated.get("calibration_ids", [])
+            ]
+            if self.data.version("train") != version:
+                raise WorkspaceError(409, "dataset_changed", "Train 데이터가 검증 중 바뀌었습니다.")
+            updated["validation"] = recommendation.validate(
+                updated["snapshot"], seed, updated["search"], calibration, updated["target"], updated["tolerance"]
+            )
         if updated["test_recipe"]:
             updated = self.evaluate(updated)
         return updated
@@ -183,7 +215,13 @@ class ComparisonWorkflow:
             }
             for states in zip(*matches)
         ]
+        evidence = {}
+        if validated := comparison.get("validation"):
+            modules = validated["modules"]
+            evidence["validation"] = {**validated, "modules": {
+                **modules, "conformal": recommendation.holdout_coverage(modules["conformal"], history),
+            }}
         return {
-            **comparison, "state": "evaluated", "evaluation": evaluation,
+            **comparison, **evidence, "state": "evaluated", "evaluation": evaluation,
             "comparison_reply": [{"text": "고정한 추천과 Test의 네 LOT를 비교했습니다. 수치형 MV는 예측값의 ±10% 범위로 비교했습니다."}],
         }

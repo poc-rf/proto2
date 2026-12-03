@@ -33,10 +33,11 @@ def routes(store: Store) -> APIRouter:
             }
             for name in ("grounding", "physics_round_trip", "conformal")
         }
-        return {
-            "total": len(reports), "status_counts": {
-                "pass": 0, "fail": 0, "not_evaluated": len(reports),
-            }, "modules": modules, "recent": reports[:10], "batch": None,
-        }
+        counts = dict.fromkeys(statuses, 0)
+        for entry in reports:
+            verdicts = {stage["status"] for stage in entry["validation"]["modules"].values()}
+            combined = "fail" if "fail" in verdicts else "not_evaluated" if "not_evaluated" in verdicts else "pass"
+            counts[combined] += 1
+        return {"total": len(reports), "status_counts": counts, "modules": modules, "recent": reports[:10], "batch": None}
 
     return router

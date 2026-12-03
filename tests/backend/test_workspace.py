@@ -8,7 +8,9 @@ from fastapi.testclient import TestClient
 import pyarrow as pa
 from pyarrow import parquet
 
+from backend.adapters.parquet import RecipeData
 from backend.adapters.responses import ResponsesProvider
+from backend.services.recommendation import proposal, validate
 from backend.app import create_app
 
 
@@ -29,11 +31,17 @@ class WorkspaceTests(unittest.TestCase):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.app = create_app(root, root, root / "workspace.sqlite3")
         self.client = TestClient(self.app)
-        for split, name, cv in (("train", "train-a", 0.49), ("test", "test-a", 0.51)):
-            parquet.write_table(pa.table({
-                "recipe_id": [name] * 4, "lot_id": [f"lot-{n}" for n in range(1, 5)],
-                "mv_example": [0.45, 0.5, 0.55, 0.6], "cv_linewidth": [cv] * 4,
-            }), root / f"data_{split}.parquet")
+        for split, names in (("train", list("abcdefgh")), ("test", ["a"])):
+            parquet.write_table(pa.Table.from_pylist([
+                {
+                    "recipe_id": f"{split}-{name}", "lot_id": f"lot-{lot}",
+                    "mv_example": [0.45, 0.5, 0.55, 0.6][lot - 1],
+                    "mv_expose_field_r01_c01_exposure_dose": 0.45,
+                    "mv_expose_field_r01_c01_focus_offset": 0.45,
+                    "cv_linewidth": 0.45 + (i + 1) / 10000,
+                }
+                for i, name in enumerate(names) for lot in range(1, 5)
+            ]), root / f"data_{split}.parquet")
         self.settings = {
             "expected_revision": 0, "request_id": "settings-1",
             "providers": [{
@@ -60,10 +68,10 @@ class WorkspaceTests(unittest.TestCase):
             self.assertFalse(schema["additionalProperties"])
             self.assertEqual(set(schema["required"]), set(schema["properties"]))
         catalog = self.client.get("/api/scenarios").json()["items"][0]
-        self.assertEqual((catalog["reference_count"], catalog["test_count"]), (1, 1))
+        self.assertEqual((catalog["reference_count"], catalog["test_count"]), (8, 1))
         request = {"kind": "text", "request_id": "msg", "expected_revision": 0, "text": "Recommend"}
         with patch.object(ResponsesProvider, "create_response", side_effect=[
-            call("rank_recipes", {"target": 0.5, "tolerance": 0.02, "test_recipe_id": None}),
+            call("rank_recipes", {"target": 0.5, "tolerance": 0.003, "test_recipe_id": None}),
             message("Train-a is closest."),
         ]) as provider:
             response = self.send(**request)
@@ -93,17 +101,41 @@ class WorkspaceTests(unittest.TestCase):
             })
             self.assertEqual(response.status_code, 200, response.text)
             return response.json()
-        proposed = change("candidate", 1, **ranked["eligible"][0])
-        self.assertEqual(proposed["state"], "proposed")
-        fixed = change("confirmation", 2)
-        self.assertEqual(fixed["state"], "fixed")
-        evaluated = change("evaluation", 3, **fixed["evaluation_targets"][0])
+        history_calls = []
+        read_history = RecipeData.history
+        def track_history(reader, split, recipe_id, columns=None):
+            history_calls.append(split)
+            return read_history(reader, split, recipe_id, columns)
+
+        with patch.object(RecipeData, "history", track_history):
+            proposed = change("candidate", 1, **ranked["eligible"][0])
+            self.assertEqual(proposed["state"], "proposed")
+            self.assertEqual(proposed["prediction_snapshot"]["kind"], "gp_bo")
+            self.assertAlmostEqual(proposed["prediction_snapshot"]["cd_nm"]["value"], 0.5, delta=0.003)
+            self.assertNotIn("evaluation", proposed)
+            fixed = change("confirmation", 2)
+            self.assertEqual(fixed["state"], "fixed")
+            self.assertNotIn("test", history_calls)
+            evaluated = change("evaluation", 3, **fixed["evaluation_targets"][0])
+            self.assertEqual(history_calls.count("test"), 1)
         self.assertEqual(evaluated["state"], "evaluated")
         self.assertEqual(len(evaluated["evaluation"]["columns"]), 5)
-        self.assertEqual([row["matched"] for row in evaluated["evaluation"]["scores"]], [0, 0, 1, 1])
+        self.assertTrue(all(row["total"] == 3 for row in evaluated["evaluation"]["scores"]))
         report = self.client.get("/api/workspace/recommendations/" + comparison_id).json()
         self.assertEqual(report["cv_unit"], "normalized")
-        self.assertEqual(report["validation"]["modules"]["physics_round_trip"]["status"], "not_evaluated")
+        stages = report["validation"]["modules"]
+        self.assertEqual(stages["physics_round_trip"]["status"], "pass")
+        self.assertEqual(stages["grounding"]["status"], "pass")
+        conformal = stages["conformal"]
+        self.assertEqual(conformal["calibration_count"], 4)
+        self.assertTrue(set(conformal["calibration_recipe_ids"]).isdisjoint(
+            candidate["recipe_id"] for candidate in ranked["eligible"]
+        ))
+        self.assertTrue(all(recipe.startswith("train-") for recipe in conformal["calibration_recipe_ids"]))
+        self.assertEqual(conformal["status"], "pass")
+        self.assertEqual(conformal["coverage"], {"covered": 4, "total": 4})
+        self.assertGreater(len(report["result_analysis"]["progress"]["points"]), 1)
+        self.assertTrue(report["changes"])
         self.assertEqual(self.client.get("/api/conversations?history_only=true").json()["items"][0]["title"], "Recommend")
 
     def test_questions_cancellation_and_provider_restriction(self):
@@ -126,3 +158,19 @@ class WorkspaceTests(unittest.TestCase):
                                 question_id=pending["question_id"], value="0.5")
             self.assertEqual(updated.status_code, 200, updated.text)
         self.assertEqual(updated.json()["state"], "ready")
+
+
+class RecommendationVerificationTests(unittest.TestCase):
+    def test_replay_mismatch_and_insufficient_calibration_are_distinguished(self):
+        seed = {
+            "mv_expose_field_r01_c01_exposure_dose": 0.4,
+            "mv_expose_field_r01_c01_focus_offset": 0.4,
+        }
+        snapshot, evidence = proposal(seed, 0.45, 0.003)
+        report = validate(snapshot, seed, evidence, [], 0.45, 0.003)["modules"]
+        self.assertEqual(report["physics_round_trip"]["status"], "pass")
+        self.assertEqual(report["conformal"]["status"], "not_evaluated")
+        snapshot["cv_linewidth"] += 0.01
+        report = validate(snapshot, seed, evidence, [], 0.45, 0.003)["modules"]
+        self.assertEqual(report["physics_round_trip"]["status"], "fail")
+        self.assertEqual(report["conformal"]["status"], "not_evaluated")

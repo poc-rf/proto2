@@ -178,7 +178,7 @@ function lot4MatchesPanel(matches: LotMatches | undefined, empty: string) {
 
 const trialLabel = (trial: number) => (trial === 0 ? "시작점" : trial + "회차");
 
-function progressChart(points: ProgressPoint[], tolerance: string | null) {
+function progressChart(points: ProgressPoint[], tolerance: string | null, unit: string) {
   if (
     !points.length ||
     !points.every((point) => plottable(point.best_error_nm)) ||
@@ -190,9 +190,9 @@ function progressChart(points: ProgressPoint[], tolerance: string | null) {
   const figure = node("figure", null, "error-sparkline");
   const caption = node("figcaption");
   const endpoints = node("span");
-  endpoints.append(cdReading(first.best_error_nm, [tolerance]));
-  if (last.trial) endpoints.append(" → ", cdReading(last.best_error_nm, [tolerance]));
-  caption.append(node("span", "누적 최저 오차 (nm)"), endpoints);
+  endpoints.append(cdReading(first.best_error_nm, [tolerance], unit));
+  if (last.trial) endpoints.append(" → ", cdReading(last.best_error_nm, [tolerance], unit));
+  caption.append(node("span", unit ? "누적 최저 오차 (nm)" : "누적 최저 오차"), endpoints);
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 200 34");
   svg.setAttribute("preserveAspectRatio", "none");
@@ -215,17 +215,18 @@ function progressChart(points: ProgressPoint[], tolerance: string | null) {
   end.setAttribute("cy", String(y(last.best_error_nm)));
   end.setAttribute("r", "1.8");
   svg.append(end);
-  const description = [trialLabel(first.trial) + " " + first.best_error_nm + " nm"];
-  if (last.trial) description.push(trialLabel(last.trial) + " " + last.best_error_nm + " nm");
-  if (tolerance != null) description.push("허용오차 " + tolerance + " nm (점선)");
+  const description = [trialLabel(first.trial) + " " + first.best_error_nm + unit];
+  if (last.trial) description.push(trialLabel(last.trial) + " " + last.best_error_nm + unit);
+  if (tolerance != null) description.push("허용오차 " + tolerance + unit + " (점선)");
   figure.title = description.join(" · ");
   figure.setAttribute("aria-label", "누적 최저 오차. " + figure.title);
   figure.append(caption, svg);
   return figure;
 }
 
-function progressPanel(progress: Progress | undefined, empty: string) {
-  const card = panel("탐색 회차별 CD 오차", "progress", "GP-BO 후보 누적 최저 허용 범위 오차 감소율");
+function progressPanel(progress: Progress | undefined, empty: string, normalized: boolean) {
+  const unit = normalized ? "" : " nm";
+  const card = panel(normalized ? "탐색 회차별 합성 CV 오차" : "탐색 회차별 CD 오차", "progress", "GP-BO 후보 누적 최저 허용 범위 오차 감소율");
   if (!progress) {
     card.append(node("p", empty, "result-placeholder"));
     return card;
@@ -234,15 +235,15 @@ function progressPanel(progress: Progress | undefined, empty: string) {
     card.append(reading("시작 대비 오차 감소율", percent.format(progress.improvement_percent) + "%"));
   }
   const complete = progress.status === "evaluated";
-  const chart = complete && progressChart(progress.points, progress.tolerance_nm);
+  const chart = complete && progressChart(progress.points, progress.tolerance_nm, unit);
   const rows: Metric[] = [];
   if (chart) card.append(chart);
   else {
     const bounds = [progress.tolerance_nm];
     if (progress.start_error_nm != null)
-      rows.push(["시작점 오차", cdReading(progress.start_error_nm, bounds), " nm"]);
+      rows.push(["시작점 오차", cdReading(progress.start_error_nm, bounds, unit), unit]);
     if (progress.recommended_error_nm != null)
-      rows.push(["추천 오차", cdReading(progress.recommended_error_nm, bounds), " nm"]);
+      rows.push(["추천 오차", cdReading(progress.recommended_error_nm, bounds, unit), unit]);
   }
   if (complete) {
     const first = progress.first_in_spec_trial;
@@ -312,7 +313,7 @@ function panels(recipe: RecommendationReport | null, placeholder: string) {
     targetPanel(report?.target, empty, recipe?.cv_unit === "normalized"),
     adjustmentsPanel(report?.adjustments, empty),
     lot4MatchesPanel(report?.lot4_matches, empty),
-    progressPanel(report?.progress, empty),
+    progressPanel(report?.progress, empty, recipe?.cv_unit === "normalized"),
     moveEvidencePanel(report?.move_evidence, empty),
   );
   return result;

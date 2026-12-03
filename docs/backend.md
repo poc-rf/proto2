@@ -6,6 +6,7 @@ FastAPI의 조립 진입점은 `backend.app:app`이다. `/`에서 고정 Train·
 | --- | --- |
 | `backend/http/` | FastAPI 라우터, 요청 검증, 오류 응답, A2UI 응답 조립 |
 | `backend/agent/` | 대화와 도구 호출, Train 후보 순위, 추천 확정, 홀드아웃 평가 |
+| `backend/services/recommendation.py` | GP-BO, 합성 노광 모델 재계산, Train 컨포멀 구간 계산 |
 | `backend/ports.py` | 에이전트가 요구하는 모델 호출, 레시피 조회와 저장 계약 |
 | `backend/adapters/` | Open Responses HTTP 클라이언트, 고정 Parquet 판독, SQLite 저장 |
 | `backend/reporting/` | 저장된 추천과 검증을 대시보드에 표시할 계약으로 변환 |
@@ -31,6 +32,12 @@ Train·Test는 `data/processed`에 둔다. 대화, 비교, 모델 설정은 `.pr
 | 추천·검증 보고서 | `/api/workspace/recommendations`, `/api/workspace/validation-summary`, `/api/comparisons/{id}/validation` |
 | 모델용 함수 정의 | `GET /api/agent/tools` |
 
-추천은 저장된 Train 최종 LOT의 `cv_linewidth`를 0~1 합성 스케일에서 목표와 비교하고 선택한 설정을 고정한다. 해당 추천을 확정한 뒤에만 에이전트 작업실에서 Test LOT 평가가 이뤄진다. 수치 MV 일치율은 추천값의 ±10%를 기준으로 한다. 현재 데이터에 물리 모델, nm 환산식, 컨포멀 보정 데이터가 없어서 해당 검증은 미평가로 표시한다.
+## GP-BO와 검증
+
+서버가 Train 레시피 ID를 해시해 시작 후보와 보정 집합을 고정한다. 후보를 선택하면 GP의 기대 개선량으로 노광량·초점 오프셋의 제한된 조합을 탐색한다. 코드에서 노광 설정은 0~1, 조정 폭은 시작값 기준 ±0.08, 탐색 예산은 최대 20회다. 노광량 평균 70%와 초점 오프셋 평균 30%를 합산하는 가상 전방 응답은 `data_synthesis`가 생성하는 합성 linewidth의 무잡음 신호에 맞춘다. [Gaussian process Bayesian optimization](https://papers.neurips.cc/paper_files/paper/2012/hash/05311655a15b75fab86956663e1819cd-Abstract.html)
+
+추천을 확정하면 버전이 고정된 Train 최종 LOT와 변경 목록을 대조하고, 추천 MV에서 합성 노광 응답을 재계산한다. 컨포멀 검증은 별도 Train 레시피의 최종 LOT 잔차를 한 개씩 사용해 80% 명목 구간을 계산하고 그 구간이 목표 허용 범위에 들어가는지 판정한다. 유한한 구간에는 최소 네 레시피가 필요하다. 구간의 적용 범위는 현재 가상 노광 모델과 보정 데이터다. 실장비 nm 치수와 최적화된 설정에서의 실측 보장은 별도 보정이 필요하다. [Split conformal prediction](https://arxiv.org/abs/2107.07511)
+
+Test LOT 값은 추천 확정 뒤 평가에서 읽는다. 평가 시 선택한 네 LOT의 잔차가 이미 고정한 컨포멀 반경에 들어오는 건수를 기록한다. 수치 MV 일치율은 추천값의 ±10%를 기준으로 한다. 대시보드와 검증 탭은 저장된 추천, 탐색 이력, 검증 결과를 읽는다.
 
 브라우저는 대화 API를 호출한다. 서버는 [Open Responses](open-responses-aaif.md) 함수 도구를 모델 제공자에게 전송한다. 대화·비교 변경의 요청 ID와 예상 revision은 취소, 재시도, 중복 저장 방지에 쓰인다.

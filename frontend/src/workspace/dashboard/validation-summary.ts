@@ -47,6 +47,7 @@ function grounding(body: HTMLElement, stage: ValidationStage) {
 }
 
 function physics(body: HTMLElement, stage: ValidationStage, recipe: RecommendationReport) {
+  const unit = recipe.cv_unit === "normalized" ? "" : " nm";
   const actual = stage.recomputed_cd_nm,
     recorded = recipe.predicted_cd_nm;
   if (actual == null || kind(actual) !== "number") return;
@@ -54,13 +55,14 @@ function physics(body: HTMLElement, stage: ValidationStage, recipe: Recommendati
   // Preserve the distinction when the compact readings would round to the same CD.
   const sameDisplay =
     hasRecord && cd(actual) === cd(recorded) && compareNumbers(String(actual), String(recorded)) !== 0;
-  reading(body, "재계산 합성 CD", (sameDisplay ? actual : cd(actual)) + " nm", actual + " nm");
-  if (hasRecord) stat(body, "기록 CD", (sameDisplay ? recorded : cd(recorded)) + " nm", recorded + " nm");
+  reading(body, unit ? "재계산 합성 CD" : "재계산 합성 CV", (sameDisplay ? actual : cd(actual)) + unit, actual + unit);
+  if (hasRecord) stat(body, unit ? "기록 CD" : "기록 CV", (sameDisplay ? recorded : cd(recorded)) + unit, recorded + unit);
 }
 
-function conformal(body: HTMLElement, stage: ValidationStage) {
+function conformal(body: HTMLElement, stage: ValidationStage, recipe: RecommendationReport) {
+  const unit = recipe.cv_unit === "normalized" ? "" : " nm";
   if (stage.coverage) {
-    reading(body, "독립 시험 구간 내", stage.coverage.covered + " / " + stage.coverage.total + "건");
+    reading(body, unit ? "독립 시험 구간 내" : "선택한 Test LOT 구간 내", stage.coverage.covered + " / " + stage.coverage.total + "건");
   }
   const bounds = stage.interval_nm;
   if (
@@ -71,8 +73,8 @@ function conformal(body: HTMLElement, stage: ValidationStage) {
   ) {
     const sameDisplay =
       cd(bounds[0]) === cd(bounds[1]) && compareNumbers(String(bounds[0]), String(bounds[1])) !== 0;
-    const range = (sameDisplay ? bounds : bounds.map(cd)).join(" – ") + " nm";
-    stat(body, "예측구간", range, bounds.join(" – ") + " nm");
+    const range = (sameDisplay ? bounds : bounds.map(cd)).join(" – ") + unit;
+    stat(body, "예측구간", range, bounds.join(" – ") + unit);
   }
   const context = [observationLabel(stage)];
   if (stage.calibration_count != null) context.push("보정 " + stage.calibration_count + "건");

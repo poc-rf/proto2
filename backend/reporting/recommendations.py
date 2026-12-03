@@ -4,36 +4,55 @@ from backend.agent.comparisons import number
 from backend.errors import WorkspaceError
 
 
+def lot4_report(evaluation: dict | None, changes: list[dict]) -> dict:
+    if not evaluation:
+        return {"status": "not_evaluated", "reason": "확정한 추천을 Test 이력과 비교하면 표시됩니다."}
+    keys = {change["parameter_key"] for change in changes}
+    rows = list(zip(evaluation["rows"], evaluation["matches"], strict=True))
+    scores = []
+    for changed in (True, False):
+        values = [match[-1] for row, match in rows if (row["parameter_key"] in keys) == changed]
+        total = len(values) - values.count("unavailable")
+        matched = values.count("within")
+        scores.append({"matched": matched, "total": total, "unavailable": values.count("unavailable"),
+                       "percent": 100 * matched / total if total else None})
+    return {"status": "evaluated", "changed": scores[0], "retained": scores[1],
+            "excluded": sum(score["unavailable"] for score in scores)}
+
+
+def search_report(search: dict, tolerance: float) -> dict:
+    trace = search["trace"]
+    start, best = trace[0]["error"], trace[-1]["best_error"]
+    return {"progress": {
+        "status": "evaluated", "start_error_nm": number(start), "recommended_error_nm": number(best),
+        "tolerance_nm": number(tolerance), "improvement_percent": 100 * (start - best) / start if start else 0,
+        "first_in_spec_trial": next((item["trial"] for item in trace if item["error"] <= tolerance), None),
+        "points": [{"trial": item["trial"], "best_error_nm": number(item["best_error"])} for item in trace],
+    }}
+
+
 def report(comparison: dict) -> dict:
     if comparison["state"] not in {"fixed", "evaluated"}:
         raise WorkspaceError(404, "report_not_found", "추천을 확정한 뒤 보고서를 볼 수 있습니다.")
     predicted = comparison["snapshot"]["cv_linewidth"]
     target, tolerance = comparison["target"], comparison["tolerance"]
     provenance = comparison["prediction_snapshot"]["provenance"]["source_ref"]
-    grounding = {"status": "pass", "checks": [{
-        "check_id": "train_snapshot", "status": "pass", "message": "Train 최종 LOT 출처를 고정했습니다.",
-        "observed": provenance,
-    }]}
+    search = comparison.get("search")
+    changes = search["changes"] if search else []
     unvalidated = {"status": "not_evaluated", "checks": []}
-    evaluation = comparison.get("evaluation")
-    lot4 = {"status": "not_evaluated", "reason": "확정한 추천을 Test 이력과 비교하면 표시됩니다."}
-    if evaluation:
-        retained = evaluation["scores"][-1]
-        lot4 = {
-            "status": "evaluated", "retained": retained,
-            "changed": {"matched": 0, "total": 0, "percent": None, "unavailable": 0},
-            "excluded": retained["unavailable"],
-        }
+    validation = comparison.get("validation") or {
+        "rule_version": "proto2-synthetic-v1",
+        "modules": {"grounding": {"status": "pass", "checks": []},
+                    "physics_round_trip": unvalidated, "conformal": unvalidated},
+    }
     return {
         **{key: comparison[key] for key in (
             "comparison_id", "conversation_id", "comparison_request_id", "updated_at", "cv_unit"
         )},
         "recipe_id": comparison["candidate"]["recipe_id"], "question_text": comparison["question"],
-        "prediction_source_ref": provenance, "group_conditions": {}, "changes": [],
+        "prediction_source_ref": provenance, "group_conditions": {}, "changes": changes,
         "predicted_cd_nm": number(predicted), "target_cd_nm": number(target), "tolerance_nm": number(tolerance),
-        "validation": {"rule_version": "proto2-synthetic-v1", "modules": {
-            "grounding": grounding, "physics_round_trip": unvalidated, "conformal": unvalidated,
-        }},
+        "validation": validation,
         "result_analysis": {
             "target": {
                 "absolute_error_nm": number(abs(predicted - target)), "target_nm": number(target),
@@ -41,7 +60,7 @@ def report(comparison: dict) -> dict:
                 "lower_nm": number(max(0, target - tolerance)), "upper_nm": number(min(1, target + tolerance)),
                 "in_spec": abs(predicted - target) <= tolerance,
             },
-            "lot4_matches": lot4,
-            "unavailable_reason": "합성 CV에는 물리 모델·보정 데이터가 없습니다.",
+            "lot4_matches": lot4_report(comparison.get("evaluation"), changes),
+            **(search_report(search, tolerance) if search else {}),
         },
     }

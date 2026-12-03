@@ -116,7 +116,7 @@ function render(recipe: RecommendationReport | null, placeholder = "추천 대�
       area.append(
         node(
           "p",
-          "보정 잔차의 분위수로 정한 예측구간 반경은 " + stage.radius_nm + " nm입니다.",
+          "보정 잔차의 분위수로 정한 예측구간 반경은 " + stage.radius_nm + (recipe?.cv_unit === "normalized" ? "입니다." : " nm입니다."),
           "evidence-note",
         ),
       );
