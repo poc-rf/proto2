@@ -4,9 +4,9 @@ import argparse
 import sys
 from typing import Optional, Sequence
 
-from proto2.commands import data_generation, inventory_totals, text_summary
+from proto2.commands import data_generation
 
-COMMANDS = (text_summary.command, inventory_totals.command, data_generation.command)
+COMMANDS = (data_generation.command,)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
