@@ -4,6 +4,10 @@
 
 Use [proto2-poteto-mode](.agents/skills/proto2-poteto-mode/SKILL.md) when the user invokes `$proto2-poteto-mode` or asks for `$poteto-mode` in this repository. These rules also govern direct calls to any installed pstack skill and instructions in its playbooks, principles, and worker briefs.
 
+### Before drafting
+
+For every implementation or design task in proto2, including changes to agent instructions, start with pstack even when the user does not invoke it. Before writing a draft or editing files, read the installed `poteto-mode/SKILL.md` to choose the matching playbook and principles. Read that playbook and each applicable principle's `SKILL.md` in full, then use them to guide the work and its verification. Follow this repository's delegation and delivery rules throughout.
+
 ### Delegation
 
 Work in the current chat by default. Spawn a subagent only when the user explicitly requests delegation for the task, such as “use subagents to review this” or an explicit `$swarm` or `$arena` invocation to perform work. Activating Poteto mode, reading a playbook, or asking for review or parallel checks alone does not grant delegation. A worker's assignment does not grant it permission to delegate further.
