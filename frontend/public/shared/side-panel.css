@@ -1,0 +1,72 @@
+.side-panel {
+  min-width: 0;
+  min-height: 0;
+  background: var(--paper);
+}
+.side-panel[data-side="left"] { border-right: 1px solid var(--line); }
+.side-panel[data-side="right"] { border-left: 1px solid var(--line); }
+
+.side-panel-header {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--page-header-height);
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.side-panel-tools,
+.side-panel[data-side="left"] .panel-fold { margin-inline-start: auto; }
+.side-panel .panel-fold { flex: none; }
+.panel-fold .chevron {
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.side-panel[data-side="left"] .panel-fold[aria-expanded="true"] .chevron,
+.side-panel[data-side="right"] .panel-fold[aria-expanded="false"] .chevron {
+  transform: rotate(135deg);
+}
+.panel-fold .tip { top: calc(100% + 4px); right: 0; left: auto; transform: none; }
+.side-panel[data-side="left"][data-folded] .panel-fold .tip,
+.side-panel[data-side="right"]:not([data-folded]) .panel-fold .tip { left: 0; right: auto; }
+
+.side-panel[data-folded] .side-panel-content,
+.side-panel[data-folded] .side-panel-header > :not(.panel-fold) { display: none; }
+.side-panel[data-folded] .side-panel-header { justify-content: center; padding-inline: 0; }
+.side-panel[data-folded] .side-panel-header .panel-fold { margin-inline: 0; }
+
+/* The separator overlaps the adjoining edge without consuming a layout track. */
+.panel-splitter {
+  position: relative;
+  align-self: stretch;
+  justify-self: start;
+  z-index: 2;
+  width: 10px;
+  margin-inline-start: -5px;
+  min-height: 0;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.panel-splitter[data-side="left"] { justify-self: end; margin-inline: 0 -5px; }
+.panel-splitter::after {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 4px;
+  width: 2px;
+  content: "";
+}
+.panel-splitter:is(:hover, :focus-visible)::after,
+.panel-dragging > .panel-splitter::after { background: var(--action); }
+.panel-splitter:focus-visible { outline-offset: -2px; }
+.side-panel[hidden] + .panel-splitter { display: none; }
+html:has(.panel-dragging), html:has(.panel-dragging) * { cursor: col-resize !important; user-select: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .side-panel-motion { transition: grid-template-columns 160ms ease-out; }
+  .side-panel-motion > .side-panel .panel-fold .chevron { transition: transform 160ms ease-out; }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "recipeforge-ui",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "build": "pnpm run typecheck && node build.mts",
+    "test": "pnpm run build && node --test tests/*.test.cjs",
+    "lint": "cd .. && eslint --config frontend/eslint.config.mjs frontend/src frontend/build.mts frontend/eslint.config.mjs frontend/tests",
+    "generate:types": "node build.mts --generate-types",
+    "typecheck": "node build.mts --check-types && tsc -p tsconfig.json && tsc -p tsconfig.tools.json",
+    "format:check": "prettier --check src build.mts eslint.config.mjs",
+    "preview": "python3 -m http.server \"${PORT:-4173}\" --bind 127.0.0.1 --directory dist"
+  },
+  "dependencies": {
+    "@a2ui/lit": "0.16.0",
+    "@a2ui/web_core": "0.16.1",
+    "lit": "3.3.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "esbuild": "0.27.4",
+    "eslint": "^10.15.0",
+    "globals": "17.14.0",
+    "parse5": "^8.1.1",
+    "playwright": "1.62.1",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

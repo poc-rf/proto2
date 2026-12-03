@@ -1,0 +1,36 @@
+#validation-evidence { min-width: 0; padding-bottom: 16px; }
+.evidence-section { min-width: 0; border-top: 1px solid var(--line); }
+.evidence-heading {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: var(--page-header-height);
+  padding: 5px var(--run-pad, 16px); background: var(--soft);
+}
+.evidence-heading h3, .evidence-section h4 { margin: 0; color: var(--strong); font-size: var(--section-title-size); line-height: 1.5; }
+.evidence-rule { max-width: 100%; margin-inline-start: auto; font: 11px/1.5 var(--mono); color: var(--muted); text-align: end; overflow-wrap: anywhere; }
+.evidence-section h4 { padding: 12px var(--run-pad, 16px) 6px; }
+.evidence-empty, .evidence-note { margin: 0; padding: 12px var(--run-pad, 16px); color: var(--muted); }
+.evidence-table-scroll { max-width: 100%; overflow-x: auto; }
+.evidence-table-scroll:focus-visible { outline: 2px solid var(--action); outline-offset: -2px; }
+.evidence-table-scroll table {
+  width: 100%; border-spacing: 0; table-layout: fixed; background: var(--paper);
+  color: var(--ink); font-size: 12px; line-height: 1.5; text-align: start;
+}
+.evidence-checks { min-width: 480px; }
+.evidence-table-scroll :is(th, td) {
+  padding: 8px 10px; border: 0; text-align: start; vertical-align: top;
+  overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.evidence-table-scroll tr > :first-child { padding-inline-start: var(--run-pad, 16px); }
+.evidence-table-scroll tr > :last-child { padding-inline-end: var(--run-pad, 16px); }
+.evidence-table-scroll thead th { height: 32px; padding-block: 5px; background: var(--paper); vertical-align: middle; font-weight: 600; font-size: 11px; color: var(--muted); }
+.evidence-table-scroll tbody :is(th, td) { border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.evidence-table-scroll tbody th { font-weight: 400; }
+.evidence-checks thead th:first-child { width: 41.4%; }
+.evidence-checks thead th:nth-child(2) { width: 74px; }
+.evidence-checks thead th:nth-child(3) { width: 16.2%; }
+.evidence-checks tbody td { line-height: 20px; }
+.evidence-checks tbody td .analysis-verdict { vertical-align: top; }
+.evidence-checks th strong { display: block; font-size: 12px; color: var(--strong); }
+.evidence-checks th code { font: 11px/1.5 var(--mono); color: var(--muted); }
+.evidence-checks th p { margin: 4px 0 0; }
+.evidence-changes :is(th, td):not(:first-child) { text-align: end; }
+.evidence-changes thead th:first-child { width: 44%; }

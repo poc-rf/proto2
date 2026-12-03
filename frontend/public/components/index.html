@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>컴포넌트 · RecipeForge</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/a2ui/theme.css">
+  <link rel="stylesheet" href="/shared/app-shell.css">
+  <link rel="stylesheet" href="/workspace/conversation/conversation-surfaces.css">
+  <link rel="stylesheet" href="/components/gallery.css">
+  <script defer src="/runtime.js"></script>
+  <script defer src="/a2ui-runtime.js"></script>
+  <script defer src="/components/gallery.js"></script>
+</head>
+<body>
+  <header class="library-header">
+    <a class="brand" href="/" aria-label="RecipeForge Workspace 열기">
+      <img class="brand-mark" src="/shared/recipeforge-mark.svg" width="24" height="24" alt="">
+      <span class="brand-text">RecipeForge</span>
+    </a>
+    <span class="header-divider" aria-hidden="true"></span>
+    <span>컴포넌트 라이브러리</span>
+    <a class="workspace-link" href="/">Workspace <span aria-hidden="true">↗</span></a>
+  </header>
+  <div class="library-layout">
+    <aside>
+      <label class="search">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5.5 5.5"/></svg>
+        <input type="search" id="filter" autocomplete="off" aria-label="컴포넌트 검색" placeholder="컴포넌트 검색">
+      </label>
+      <nav id="categories" aria-label="컴포넌트 분류"></nav>
+    </aside>
+    <main>
+      <div class="title"><h1 id="heading">전체 컴포넌트</h1><output id="count" aria-label="표시 중인 컴포넌트 수"></output></div>
+      <p id="notice" role="status">컴포넌트를 불러오는 중…</p>
+      <div id="groups"></div>
+    </main>
+  </div>
+  <template id="component-card">
+    <article class="sample">
+      <div class="sample-head">
+        <div class="identity"><h3></h3><code></code></div>
+        <select aria-label="표현 선택"></select>
+      </div>
+      <div class="stage"><div class="a2ui-surface"></div></div>
+      <output class="answer" aria-live="polite"></output>
+    </article>
+  </template>
+</body>
+</html>

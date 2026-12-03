@@ -1,0 +1,55 @@
+.analysis-verdict {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  font-size: 12px; line-height: 20px; font-weight: 600; color: var(--muted); white-space: nowrap;
+}
+.analysis-verdict::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
+.analysis-verdict[data-verdict=pass] { color: var(--success); }
+.analysis-verdict[data-verdict=fail] { color: var(--danger); }
+
+.validation-panel-body {
+  display: flex; flex-direction: column; gap: 7px; min-width: 0;
+  padding: 0 13px 12px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.validation-reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-width: 0; }
+.validation-reading > span { font-size: 12px; }
+.validation-reading strong { min-width: 0; color: var(--strong); font-size: 21px; line-height: 1.35; }
+.validation-stat {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 6px;
+  padding-top: 6px; border-top: 1px solid var(--line); font-size: 12px;
+}
+.validation-stat > :first-child { flex: none; }
+.validation-stat > :last-child { min-width: 0; text-align: end; color: var(--ink); }
+.validation-reading strong, .validation-stat > :last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.validation-distribution { display: flex; width: 100%; height: 5px; margin-block: 2px; border-radius: 3px; overflow: hidden; }
+.validation-distribution span { flex-basis: 0; background: var(--muted); }
+.validation-distribution [data-verdict=pass] { background: var(--success-chart); }
+.validation-distribution [data-verdict=fail] { background: var(--danger); }
+.validation-meta, .validation-reason { margin: 0; font-size: 11px; line-height: 1.45; }
+.validation-reason { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+
+.result-reading { display: flex; align-items: baseline; gap: 0 5px; margin: 0 13px; color: var(--strong); font-variant-numeric: tabular-nums; }
+.result-reading strong { font-size: 21px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }
+.result-reading small { color: var(--muted); font-size: 12px; }
+.result-exact-reading { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; user-select: none; }
+.result-metrics { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 2px 6px; margin: 6px 13px; padding-top: 5px; border-top: 1px solid var(--line); }
+.result-metrics dt, .result-note { color: var(--muted); }
+.result-metrics dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.result-note { margin: auto 13px 10px; font-size: 11px; }
+.result-placeholder { color: var(--muted); margin: 0 13px 14px; }
+.match-group { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 8px; align-items: baseline; margin: 3px 13px 6px; font-variant-numeric: tabular-nums; }
+.match-group strong, .match-group b { color: var(--strong); font-weight: 600; }
+.match-group b { min-width: 4ch; text-align: end; font-size: 14px; }
+.match-group small { color: var(--muted); grid-column: 1 / -1; }
+.match-track { grid-column: 1 / -1; height: 5px; border-radius: 3px; overflow: hidden; background: var(--soft); }
+.match-track span { display: block; height: 100%; background: var(--action); }
+.result-reading strong, .result-metrics dd, .error-sparkline figcaption > :last-child {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.error-sparkline { margin: 5px 13px 0; color: var(--muted); font: 11px/1.4 var(--sans); font-variant-numeric: tabular-nums; }
+.error-sparkline figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.error-sparkline figcaption > :first-child { flex-shrink: 0; }
+.error-sparkline svg { display: block; width: 100%; height: 34px; margin-top: 2px; color: var(--action); }
+.error-sparkline path { fill: none; vector-effect: non-scaling-stroke; }
+.error-sparkline circle { fill: currentColor; }
+.spark-trace { stroke: currentColor; stroke-width: 1.8; }
+.spark-threshold { stroke: var(--muted); stroke-dasharray: 3 3; }

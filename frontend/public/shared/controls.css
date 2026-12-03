@@ -1,0 +1,92 @@
+.workspace-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: var(--page-header-height);
+  padding: 4px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.panel-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--strong);
+  font-size: var(--page-title-size);
+  font-weight: 600;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: var(--panel-button);
+  height: var(--panel-button);
+  padding: 0;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--muted);
+}
+
+.icon-button svg {
+  display: block;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  fill: currentColor;
+  pointer-events: none;
+}
+.icon-button:hover:enabled, .icon-button[aria-expanded="true"] {
+  color: var(--action);
+  background: var(--selected);
+}
+
+.plain, .action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height);
+  padding: 4px 12px;
+  border-radius: var(--control-radius);
+  font-size: 13px;
+  font-weight: 600;
+}
+.plain { background: var(--paper); color: var(--ink); border: 1px solid var(--control); }
+.plain:hover:enabled { background: var(--soft); }
+.action { background: var(--action); color: white; border: 1px solid var(--action); }
+.action:hover:enabled { background: var(--action-hover); }
+
+input:not([type="checkbox"]):not([type="radio"]), select {
+  min-height: var(--control-height);
+  max-width: 100%;
+  padding: 4px 9px;
+  border: 1px solid var(--control);
+  border-radius: var(--control-radius);
+  background: var(--paper);
+  color: var(--strong);
+  font-size: 13px;
+}
+
+input[type="radio"], input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  accent-color: var(--action);
+}
+
+select, #composer-model {
+  appearance: none;
+  padding-inline-end: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%235b6b82' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E");
+  background-position: right 10px center;
+  background-size: 12px 8px;
+  background-repeat: no-repeat;
+}
+@media (forced-colors: active) {
+  select, #composer-model { appearance: auto; background-image: none; padding-inline-end: 10px; }
+}

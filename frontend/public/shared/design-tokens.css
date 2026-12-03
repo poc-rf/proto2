@@ -1,0 +1,43 @@
+/* Noto Sans KR 2.004, Korean and Latin subset. See ../licenses/noto-sans-kr.txt. */
+@font-face {
+  font-family: "Noto Sans KR";
+  src: url("./noto-sans-kr.woff") format("woff");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --ink: #34445f;
+  --strong: #273b59;
+  --muted: #5b6b82;
+  --line: #dce3ed;
+  --control: #b8c6db;
+  --base: #f7f9fc;
+  --paper: #fff;
+  --soft: #edf2f8;
+  --action: #365fc5;
+  --action-hover: #2b51b1;
+  --selected: #edf3fc;
+  --danger: #a33436;
+  --success: #2e775e;
+  --success-chart: #55a38c;
+  --cell-within: #f0f8f1;
+  --cell-outside: #fff8e5;
+  --message-outgoing: #22252b;
+  --shell-size: 64px;
+  --shell-button: 32px;
+  --icon-size: 18px;
+  --panel-button: 28px;
+  --page-header-height: 40px;
+  --page-title-size: 14px;
+  --section-title-size: 13px;
+  --control-height: 34px;
+  --control-radius: 6px;
+  --touch-size: 40px;
+  --sans: "Noto Sans KR", "Segoe UI", "Malgun Gothic", sans-serif;
+  --mono: ui-monospace, "IBM Plex Mono", Consolas, monospace;
+  font: 12px/1.6 var(--sans);
+  font-synthesis: none;
+}

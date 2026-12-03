@@ -1,0 +1,185 @@
+// The saved comparison supplies raw strings in source order. Sorting and filtering only change the view.
+import type { CdReading, LotScore, MatchStatus, SheetOptions, SheetRow } from "./types";
+import { byId } from "../../shared/dom";
+
+const table = byId("parameter-sheet");
+const body = table.tBodies.namedItem("values")!;
+const filler = table.tBodies.namedItem("empty-grid")!;
+const emptyResult = table.tBodies.namedItem("filter-empty")!;
+const scroll = table.parentElement!;
+const evaluationLabels = ["lot1", "lot2", "lot3", "lot4", "예측"];
+const percent = new Intl.NumberFormat("ko", { maximumFractionDigits: 1 });
+const cdSources = { synthetic: "합성 CD", assumed: "가정 CD", provided: "제공 CD", unavailable: "CD 미제공" };
+const matchLabels = { within: "허용 범위 이내", outside: "허용 범위 밖", unavailable: "비교할 값 없음" };
+
+function renderRows(matrix: SheetRow[], matches: MatchStatus[][], predictionOnly: boolean) {
+  const rows = document.createDocumentFragment();
+  for (const [index, [key, ...values]] of matrix.entries()) {
+    const row = document.createElement("tr");
+    const heading = document.createElement("th");
+    heading.scope = "row";
+    heading.textContent = key;
+    row.append(heading);
+    for (const [col, value] of values.entries()) {
+      const cell = row.insertCell();
+      if (predictionOnly && col < 4) continue;
+      cell.textContent = value === null ? "항목 없음" : value === "" ? "값 없음" : value;
+      if (value === "") cell.classList.add("empty");
+      const status = matches[index]?.[col];
+      if (status) {
+        cell.dataset.match = status;
+        cell.title = matchLabels[status];
+        cell.setAttribute("aria-description", cell.title);
+      }
+    }
+    rows.append(row);
+  }
+  body.replaceChildren(rows);
+}
+
+function sizeGrid() {
+  if (!scroll.clientHeight) return;
+  const remaining = Math.max(
+    0,
+    scroll.clientHeight -
+      table.tHead!.offsetHeight -
+      table.tFoot!.offsetHeight -
+      body.offsetHeight -
+      emptyResult.offsetHeight,
+  );
+  const count = Math.ceil(remaining / 32);
+  const width = table.tHead!.rows[0].cells.length;
+  if (filler.rows.length && filler.rows[0].cells.length !== width) filler.replaceChildren();
+  while (filler.rows.length > count) filler.deleteRow(-1);
+  while (filler.rows.length < count) {
+    const row = filler.insertRow();
+    for (let i = 0; i < width; i++) row.insertCell();
+  }
+  filler.style.setProperty("--last-grid-height", (remaining % 32 || 32) + "px");
+}
+
+function renderSummary(scores: LotScore[]) {
+  const summary = table.tFoot!.insertRow();
+  const label = document.createElement("th");
+  label.scope = "row";
+  label.textContent = "일치 / 전체";
+  label.title =
+    "수치는 예측값의 ±10% 이내, 문자와 코드는 원문 일치. 분모는 필터 적용 전 전체 파라미터입니다.";
+  summary.append(label);
+  for (const [index, lot] of evaluationLabels.slice(0, 4).entries()) {
+    const cell = summary.insertCell();
+    const score = scores[index];
+    if (!score?.total) {
+      cell.textContent = "—";
+      cell.setAttribute("aria-label", lot + " · 평가 결과 없음");
+      continue;
+    }
+    const rate = percent.format(score.percent ?? 0) + "%";
+    cell.textContent = score.matched + "/" + score.total + " · " + rate;
+    cell.title =
+      lot +
+      " · " +
+      score.total +
+      "개 중 " +
+      score.matched +
+      "개 일치 · " +
+      rate +
+      " · 비교할 값 없음 " +
+      score.unavailable +
+      "개";
+    cell.setAttribute("aria-label", cell.title);
+  }
+  summary.insertCell().textContent = "비교 기준";
+}
+
+function numericCD(cd: CdReading | null | undefined) {
+  if (cd?.source === "unavailable" || (typeof cd?.value !== "number" && typeof cd?.value !== "string"))
+    return null;
+  // CD is a measurement, so a leading zero does not denote a recipe code.
+  const value = String(cd.value)
+    .trim()
+    .replace(/^([+-]?)0+(?=\d)/, "$1");
+  return window.recipeforgeParameterValues.kind(value) === "number" && Number.isFinite(Number(value))
+    ? value
+    : null;
+}
+
+function renderCD(labels: string[], sources: string[], values: (CdReading | undefined | null)[]) {
+  const row = table.tHead!.insertRow();
+  row.className = "grid-cd";
+  const label = document.createElement("th");
+  label.scope = "row";
+  label.textContent = "CD (nm)";
+  row.append(label);
+  labels.forEach((heading, i) => {
+    const cd = values[i];
+    const value = numericCD(cd);
+    const cell = row.insertCell();
+    cell.textContent = value !== null ? window.recipeforgeParameterValues.formatCD(value) : "—";
+    const details = [
+      sources[i],
+      value !== null && cd ? cdSources[cd.source] || "CD" : "CD 미제공",
+      value !== null && cd ? cd.value + " nm" : cd?.reason,
+      cd?.source_ref,
+      cd?.generator_version,
+    ];
+    cell.title = details.filter(Boolean).join(" · ");
+    cell.setAttribute("aria-label", heading + " · " + cell.title);
+  });
+}
+
+function mount(
+  matrix: SheetRow[],
+  {
+    labels = evaluationLabels,
+    sources = [],
+    cds = [],
+    evaluation = true,
+    predictionOnly = false,
+    matches = [],
+    scores = [],
+    testRecipeId,
+  }: SheetOptions = {},
+) {
+  table.toggleAttribute("data-evaluation", evaluation);
+  table.style.minWidth = labels.length > 5 ? (labels.length + 1) * 112 + "px" : "";
+  table.tHead!.replaceChildren();
+  const heading = table.tHead!.insertRow();
+  for (const [index, text] of ["파라미터", ...labels].entries()) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = text;
+    if (index === 0) {
+      th.className = "key-head";
+      if (testRecipeId) th.dataset.testRecipe = testRecipeId;
+    }
+    if (evaluation && index === labels.length) th.className = "pred-head";
+    if (sources[index - 1]) th.title = sources[index - 1];
+    heading.append(th);
+  }
+  renderCD(labels, sources, cds);
+  emptyResult.rows[0].cells[0].colSpan = heading.cells.length;
+  table.tFoot!.replaceChildren();
+  table.tFoot!.hidden = !evaluation;
+  renderRows(matrix, matches, predictionOnly);
+  if (evaluation) renderSummary(scores);
+  scroll.scrollTo(0, 0);
+  window.recipeforgeSelection.mount(table, matrix);
+  window.recipeforgeGrid.mount(table, matrix, matches);
+}
+
+table.addEventListener("recipeforge:grid-view", (event) => {
+  const { total, visible } = event.detail;
+  emptyResult.hidden = !total || visible > 0;
+  sizeGrid();
+});
+const observer = new ResizeObserver(sizeGrid);
+observer.observe(scroll);
+observer.observe(table.tHead!);
+window.recipeforgeSheet = { mount };
+
+declare global {
+  interface Window {
+    recipeforgeSheet: { mount: typeof mount };
+  }
+}

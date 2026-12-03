@@ -1,0 +1,100 @@
+.grid-wrap { min-width: 0; max-width: 100%; overflow: auto; overscroll-behavior: contain; }
+.grid-wrap:focus-visible { outline-offset: -2px; }
+#work { display: flex; flex-direction: column; isolation: isolate; }
+#evaluate { flex: 1; min-height: 0; }
+#evaluate:has(#values:empty) { min-height: 180px; }
+.eval { flex: 1; min-height: 0; overflow: auto; }
+#empty-grid td { height: 32px; padding: 0 10px; border-bottom: 1px solid var(--line); }
+.sheet-region { min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr); height: 100%; }
+.sheet-table { min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.eval table { min-width: 800px; }
+.eval col:first-child { width: 24%; }
+.eval tbody th, .eval .key-head { position: sticky; left: 0; z-index: 1; background: var(--paper); }
+.eval thead { position: sticky; top: 0; z-index: 4; }
+.eval .key-head { background: var(--soft); }
+.eval .pred-head { border-left: 2px solid var(--action); background: var(--selected); color: var(--action-hover); }
+.eval table[data-evaluation] tbody td:last-child { border-left: 2px solid var(--action); }
+.eval tbody td { text-align: right; font-variant-numeric: tabular-nums; }
+#values td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#values td.empty { color: var(--muted); font-style: italic; }
+#sheet-status:empty { display: none; }
+
+@media (max-width: 600px), (pointer: coarse) {
+  #values :is(td, th) { height: 40px; }
+}
+
+#parameter-sheet thead { box-shadow: 0 1px var(--control); }
+#parameter-sheet thead th, .grid-filters td { padding: 0; }
+#parameter-sheet tbody th { overflow: hidden; text-overflow: ellipsis; }
+#parameter-sheet tbody#empty-grid tr:last-child td { height: var(--last-grid-height, 32px); }
+#parameter-sheet #filter-empty td { text-align: left; color: var(--muted); border-left: 0; }
+.grid-sort, .grid-filter {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  width: 100%; min-height: 29px; padding: 3px 8px; border: 0;
+  background: transparent; color: inherit; font: inherit;
+}
+.grid-sort:focus-visible, .grid-filter:focus-visible { outline-offset: -2px; }
+.grid-sort:hover:enabled, .grid-filter:hover:enabled { background: var(--selected); color: var(--action-hover); }
+.grid-sort:disabled, .grid-filter:disabled { opacity: 1; }
+.grid-sort { font-weight: 600; }
+.grid-sort-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grid-test-recipe { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.key-head[data-test-recipe] .grid-sort-label { flex-shrink: 0; }
+.grid-sort-mark:empty { display: none; }
+.grid-sort-mark, .grid-filter[aria-pressed=true] { color: var(--action-hover); }
+.grid-filters td { height: 29px; color: var(--muted); background: var(--paper); }
+#parameter-sheet .grid-cd :is(th, td) { height: 28px; padding: 2px 10px; background: var(--selected); }
+#parameter-sheet .grid-cd th { position: sticky; left: 0; z-index: 1; padding-inline: 12px; color: var(--muted); text-align: left; }
+.grid-cd td { text-align: right; font-variant-numeric: tabular-nums; }
+#parameter-sheet[data-evaluation] :is(.grid-cd, .grid-filters) td:last-child { border-left: 2px solid var(--action); }
+.grid-filters td:first-child { position: sticky; left: 0; z-index: 1; }
+.grid-filter { font-size: 11px; min-height: 28px; }
+.grid-filter::after { content: ""; width: 0; border: 3px solid transparent; border-top-color: currentColor; margin-top: 4px; }
+.grid-filter[aria-pressed=true] { background: var(--selected); font-weight: 600; }
+.grid-lot-filters { display: flex; align-items: stretch; }
+.grid-lot-filters select {
+  flex: 1; width: 0; min-height: 28px; border: 0; border-radius: 0;
+  padding: 2px 18px 2px 6px; background-color: transparent; color: inherit; font-size: 11px;
+}
+.grid-lot-filters select:focus-visible { outline-offset: -2px; }
+.grid-lot-filters select.active { color: var(--action-hover); background-color: var(--selected); }
+.grid-value-filter { width: 24px; padding: 0; }
+.grid-value-filter::after {
+  width: 12px; height: 12px; margin: 0; border: 0; background: currentColor;
+  clip-path: polygon(0 8%, 100% 8%, 61% 53%, 61% 94%, 39% 81%, 39% 53%);
+}
+.grid-filter-menu {
+  position: fixed; inset: auto; margin: 0; width: min(262px, calc(100vw - 16px)); overflow: auto;
+  padding: 10px; border: 1px solid var(--control); border-radius: var(--control-radius); box-shadow: 0 6px 18px #273b591c;
+  background: var(--paper); color: var(--ink); text-align: left; white-space: normal;
+}
+.grid-filter-menu:popover-open { display: grid; gap: 7px; }
+.grid-filter-menu select, .grid-filter-menu input:not([type=checkbox]) { width: 100%; min-width: 0; }
+.grid-filter-range { display: flex; gap: 4px; }
+.grid-filter-options { max-height: 165px; overflow: auto; }
+.grid-filter-menu label { display: flex; align-items: center; gap: 6px; padding: 3px 0; overflow-wrap: anywhere; }
+.grid-filter-all { border-bottom: 1px solid var(--line); }
+.grid-filter-actions { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 8px; }
+.grid-filter-more { border: 0; background: transparent; color: var(--action-hover); justify-self: start; }
+
+#parameter-sheet #values :is(th, td) { cursor: cell; user-select: none; }
+#values td { padding-inline: 10px; }
+@media (min-width: 601px) and (pointer: fine) {
+  #values :is(th, td) { height: 32px; }
+}
+#parameter-sheet td[data-match=within] { background: var(--cell-within); }
+#parameter-sheet td[data-match=outside] { background: var(--cell-outside); }
+#parameter-sheet #values .sheet-range { background-image: linear-gradient(#436bc71c, #436bc71c); }
+#parameter-sheet #values .sheet-cursor { outline: 2px solid var(--action); outline-offset: -2px; }
+#sheet-totals { position: sticky; bottom: 0; z-index: 3; }
+#sheet-totals :is(th, td) {
+  height: 44px; padding: 4px 10px; border-top: 1px solid var(--control);
+  background: var(--soft); color: var(--strong); font-weight: 600; text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#sheet-totals th { position: sticky; left: 0; z-index: 1; padding-inline: 12px; text-align: left; }
+#sheet-totals td:last-child { color: var(--muted); border-left: 2px solid var(--action); }
+@media (pointer: coarse) {
+  .grid-sort, .grid-filter, .grid-lot-filters select { min-height: 36px; }
+  .grid-value-filter { width: 32px; }
+}

@@ -1,0 +1,51 @@
+#workspace { grid-area: 2 / 2; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; min-height: 0; min-width: 0; }
+#work, .recommendation-page { grid-area: 1 / 1; }
+#agent-panel { grid-area: 2 / 1; }
+@media (min-width: 1100px) {
+  #workspace { grid-template-columns: minmax(0, 1fr) var(--side-panel-width, 360px); grid-template-rows: minmax(0, 1fr); }
+  #agent-panel { grid-area: 1 / 2; }
+  #agent-toggle { display: none; }
+}
+.agent-panel > dialog { position: static; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; }
+.agent-panel > dialog[open] { display: flex; flex-direction: column; }
+#agent-heading { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#agent-heading:focus-visible { outline-offset: -1px; }
+.agent-tools { display: flex; flex: none; align-items: center; gap: 4px; }
+.agent-tools .tip { top: calc(100% + 3px); right: 0; left: auto; transform: none; }
+#close-agent { display: none; }
+@media (max-width: 1099.98px) {
+  #agent-panel { border-inline: 0; border-top: 1px solid var(--line); }
+  #agent-drawer:not(:modal) .agent-toolbar, #agent-drawer:not(:modal) #chat-scroll { display: none; }
+  .agent-panel > dialog:modal { position: fixed; inset: 0 0 0 auto; width: min(100vw, 360px); height: 100dvh; border-left: 1px solid var(--line); }
+  #close-agent { display: inline-grid; }
+}
+
+#menu[aria-expanded="true"] .tip { visibility: hidden; }
+#datasets-button[aria-expanded="true"] .tip { visibility: hidden; }
+#datasets-menu { width: min(280px, calc(100% - 8px)); padding: 12px; }
+#datasets-menu:not([hidden]) { display: grid; gap: 5px; }
+#datasets-menu .label { color: var(--muted); margin-block-start: 5px; font-size: 11px; }
+#datasets-menu select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+#datasets-status { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+
+@media (prefers-reduced-motion: no-preference) {
+  #app-menu:not([hidden]), #threads:not([hidden]), #datasets-menu:not([hidden]) { --overlay-offset: 0 -3px; }
+  #reference-options:popover-open { --overlay-offset: 0 3px; }
+  .grid-filter-menu:popover-open { --overlay-offset: 0 0; }
+  #agent-drawer:modal { --overlay-offset: 8px 0; }
+  #app-menu:not([hidden]), #threads:not([hidden]), #datasets-menu:not([hidden]), #reference-options:popover-open,
+  .grid-filter-menu:popover-open, #agent-drawer:modal {
+    animation: overlay-enter 150ms ease-out;
+  }
+}
+@keyframes overlay-enter {
+  from { opacity: .6; translate: var(--overlay-offset); }
+  to { opacity: 1; translate: 0 0; }
+}
+
+@media (min-width: 1100px) {
+  #agent-panel[data-folded] #agent-drawer { overflow: visible; }
+}
+@media (max-width: 1099.98px) {
+  #agent-panel { border-left: 0; }
+}

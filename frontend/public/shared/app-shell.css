@@ -1,0 +1,29 @@
+.shell { display: grid; grid-template-columns: var(--shell-size) minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); height: 100dvh; }
+.nav-rail { position: relative; z-index: 2; grid-column: 1; grid-row: 2 / -1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 16px 20px; box-shadow: inset -1px 0 var(--line); background: var(--paper); }
+.app-header .icon-button, .nav-rail .icon-button { width: var(--shell-button); height: var(--shell-button); min-height: var(--shell-button); flex: none; }
+.app-header .icon-button svg, .nav-rail .icon-button svg { width: var(--icon-size); height: var(--icon-size); }
+.nav-rail [role="group"] { display: grid; justify-items: center; gap: 8px; }
+.nav-rail .icon-button[aria-current="page"] { color: var(--action); background: var(--selected); }
+.nav-rail .shared-tools { margin-top: auto; }
+
+.app-header { grid-column: 1 / -1; grid-row: 1; position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; height: var(--shell-size); padding: 0 16px; gap: 16px; box-shadow: inset 0 -1px var(--line); background: var(--paper); }
+.brand { display: flex; align-items: center; gap: 8px; color: var(--action); flex: none; }
+.brand-mark { display: block; flex: none; }
+.header-home { display: flex; align-items: center; gap: 24px; }
+.app-menu-anchor { position: relative; display: flex; }
+#app-menu-button { border: 1px solid var(--control); }
+#app-menu-button .tip { top: calc(100% + 6px); left: 0; transform: none; }
+#app-menu-button[aria-expanded="true"] .tip { visibility: hidden; }
+#app-menu { position: absolute; top: calc(100% + 10px); left: 0; width: min(220px, calc(100vw - 24px)); padding: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); box-shadow: 0 4px 12px #273b591a; }
+#app-menu > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 4px; background: var(--paper); color: var(--ink); text-align: left; }
+#app-menu > button:hover, #app-menu > button:focus { background: var(--selected); color: var(--action); }
+#app-menu > button:focus-visible { outline-offset: -2px; }
+.brand-text {
+  color: var(--strong);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 32px;
+  white-space: nowrap;
+  /* Align the visible letters with the center of the product mark. */
+  translate: 0 -.1em;
+}
