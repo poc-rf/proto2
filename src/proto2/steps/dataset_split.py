@@ -12,7 +12,7 @@ from proto2.pipeline import Pipeline
 from proto2.steps.data_synthesis import DEFAULT_CV_OUTPUT
 
 TRAIN_FILENAME = "data_train.parquet"
-TEST_FILENAME = "test.parquet"
+TEST_FILENAME = "data_test.parquet"
 DEFAULT_TEST_FRACTION = 0.2
 DEFAULT_SEED = 42
 

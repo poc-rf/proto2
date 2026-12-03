@@ -31,7 +31,7 @@ class DatasetSplitTests(unittest.TestCase):
         result = dataset_split.run(self.request)
         self.assertIsInstance(result, Completed)
         train = parquet.read_table(self.output / "data_train.parquet")
-        test = parquet.read_table(self.output / "test.parquet")
+        test = parquet.read_table(self.output / "data_test.parquet")
 
         train_ids = set(train["recipe_id"].to_pylist())
         test_ids = set(test["recipe_id"].to_pylist())
@@ -42,12 +42,12 @@ class DatasetSplitTests(unittest.TestCase):
 
         self.write(list(reversed(self.rows)))
         self.assertIsInstance(dataset_split.run(self.request), Completed)
-        self.assertEqual(set(parquet.read_table(self.output / "test.parquet")["recipe_id"].to_pylist()), test_ids)
+        self.assertEqual(set(parquet.read_table(self.output / "data_test.parquet")["recipe_id"].to_pylist()), test_ids)
 
     def test_one_recipe_fails_without_replacing_existing_outputs(self):
         self.write(self.rows)
         self.assertIsInstance(dataset_split.run(self.request), Completed)
-        paths = [self.output / "data_train.parquet", self.output / "test.parquet"]
+        paths = [self.output / "data_train.parquet", self.output / "data_test.parquet"]
         before = [path.read_bytes() for path in paths]
 
         self.write(self.rows[:1])
