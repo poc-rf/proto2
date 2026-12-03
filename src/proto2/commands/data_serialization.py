@@ -2,12 +2,22 @@ from argparse import ArgumentParser, Namespace
 from pathlib import Path
 
 from proto2.commands.command import Command
-from proto2.steps.data_serialization import SerializedData, SerializationRequest, data_serialization
+from proto2.steps.data_serialization import (
+    DEFAULT_OUTPUT,
+    SerializedData,
+    SerializationRequest,
+    data_serialization,
+)
 
 
 def configure(parser: ArgumentParser) -> None:
     parser.add_argument("raw_directory", type=Path, help="Directory to search recursively for CSV files.")
-    parser.add_argument("--output", type=Path, default=Path("data.parquet"), help="Output Parquet path.")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=DEFAULT_OUTPUT,
+        help="Output Parquet path (default: %(default)s).",
+    )
 
 
 def read_input(args: Namespace) -> SerializationRequest:

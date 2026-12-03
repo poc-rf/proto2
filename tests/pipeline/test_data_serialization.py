@@ -1,3 +1,6 @@
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,8 +15,9 @@ class DataSerializationTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.raw = Path(directory.name) / "raw"
-        self.raw.mkdir()
+        self.workdir = Path(directory.name)
+        self.raw = self.workdir / "data/raw"
+        self.raw.mkdir(parents=True)
         self.output = self.raw / "data.parquet"
 
     def csv_file(self, relative_path, content):
@@ -21,6 +25,27 @@ class DataSerializationTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
         return path
+
+    def test_cli_creates_the_default_processed_output(self):
+        self.csv_file("lot.csv", "recipe_id,mv_pressure\n001,25\n")
+        src = Path(__file__).resolve().parents[2] / "src"
+        env = {**os.environ, "PYTHONPATH": os.pathsep.join(
+            filter(None, (str(src), os.environ.get("PYTHONPATH")))
+        )}
+        result = subprocess.run(
+            [sys.executable, "-m", "proto2.cli", "data_serialization", "data/raw"],
+            cwd=self.workdir,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = self.workdir / "data/processed/data.parquet"
+        self.assertEqual(parquet.read_table(output).to_pylist(), [
+            {"recipe_id": "001", "mv_pressure": 25},
+        ])
+        self.assertFalse((self.workdir / "data.parquet").exists())
 
     def test_combines_nested_csvs_without_filename_rules(self):
         self.csv_file("a zone/arbitrary.CSV", "recipe_id,lot_id,mv_pressure\n001,010,25\n")

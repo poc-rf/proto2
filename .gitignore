@@ -1,2 +1,3 @@
 /data/raw/**/*.[cC][sS][vV]
 /data.parquet
+/data/processed/**/*.parquet

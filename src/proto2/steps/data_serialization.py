@@ -11,10 +11,13 @@ if TYPE_CHECKING:
     from pyarrow import Table
 
 
+DEFAULT_OUTPUT = Path("data/processed/data.parquet")
+
+
 @dataclass(frozen=True)
 class SerializationRequest:
     raw_directory: Path
-    output: Path = Path("data.parquet")
+    output: Path = DEFAULT_OUTPUT
 
 
 @dataclass(frozen=True)
