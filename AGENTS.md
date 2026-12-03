@@ -16,4 +16,10 @@ When delegation is absent or the tool is unavailable, perform investigation, imp
 
 - The parent model and reasoning effort are the only pstack model defaults in this repository. If asked to run `setup-pstack` here, explain that inheritance is already active. The upstream model picker and user-wide pstack model settings do not apply here.
 - Use Codex tools available in the current session. Use the available plan tool or follow the playbook sequence directly. For UI and CLI checks, use the relevant browser, app, or shell tools. For diff cleanup, review the diff directly.
-- Keep external actions within the user's authorization. Sending a message requires explicit authorization. Committing, pushing, or opening a PR as a playbook step requires authorization from the task.
+- Sending an external message or opening a PR requires explicit authorization.
+
+## Commits and pushes
+
+- Use `type: summary` in English. Start the summary with a verb. Use `feat` for new behavior, `fix` for corrections, `test` for test-only changes, `docs` for documentation, `refactor` for behavior-preserving changes, and `chore` for maintenance.
+- For each completed change in this repository, run the relevant checks, stage only the files changed for the task, and commit. Group related implementation and tests in the same commit.
+- After committing, push the working branch to `origin` and verify that the remote branch points to the local commit. Use `origin/main` when working on `main` and respect any branch or no-push instruction in the current task. If the remote rejects the push, inspect the cause before retrying. Never force-push.
