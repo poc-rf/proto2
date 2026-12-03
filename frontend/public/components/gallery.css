@@ -26,7 +26,7 @@ h1 { font-size: 24px; }
 #count { font: 13px var(--mono); color: var(--muted); }
 .group { margin-bottom: 25px; min-width: 0; }
 .group h2 { margin: 0 0 8px; padding-bottom: 7px; border-bottom: 1px solid var(--line); font-size: 14px; }
-.samples { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,294px),1fr)); align-items: start; gap: 12px; }
+.samples { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,294px),1fr)); align-items: stretch; gap: 12px; }
 .sample { min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
 .sample-head { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 13px; background: var(--base); border-bottom: 1px solid var(--line); border-radius: 8px 8px 0 0; }
 .identity { min-width: 0; }
@@ -47,5 +47,7 @@ h1 { font-size: 24px; }
   .sample select { min-height: 36px; }
 }
 @media (max-width: 400px) {
-  .workspace-link { display: none; }
+  .library-header { gap: 7px; }
+  .library-header > span:not(.header-divider) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .workspace-link { flex: none; min-height: 40px; font-size: 12px; white-space: nowrap; }
 }

@@ -75,11 +75,11 @@
 #settings-feedback {
   width: 100%;
   max-width: 440px;
-  padding-inline: 16px;
+  padding-inline: var(--page-gutter);
 }
 
 .settings-page > #models { padding-inline: 0; }
-#models > .settings-field { padding-inline: 16px; }
+#models > .settings-field { padding-inline: var(--page-gutter); }
 .settings-page > .workspace-header {
   position: sticky;
   top: 0;
@@ -148,7 +148,7 @@
 #models-label { min-height: 38px; }
 #model-options {
   min-width: 0;
-  margin-inline: -16px;
+  margin-inline: calc(-1 * var(--page-gutter));
   border-block-start: 1px solid var(--line);
 }
 
@@ -157,7 +157,7 @@
   align-items: center;
   gap: 10px;
   min-height: 48px;
-  padding: 8px 16px;
+  padding: 8px var(--page-gutter);
   cursor: pointer;
   overflow-wrap: anywhere;
 }
@@ -165,7 +165,7 @@
 #model-options .check + .check { border-block-start: 1px solid var(--line); }
 #model-options .check:hover, #model-options .check:focus-within { background: var(--base); }
 #model-options input[type="checkbox"] { flex: none; margin: 0; }
-.settings-manual-model { margin: 8px 16px 0; }
+.settings-manual-model { margin: 8px var(--page-gutter) 0; }
 .settings-manual-model input { flex: 1 1 132px; }
 
 #settings-feedback { overflow-wrap: anywhere; }

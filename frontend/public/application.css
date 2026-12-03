@@ -16,7 +16,11 @@ button:disabled { cursor: default; opacity: .55; }
 .ui-icon { display: block; fill: currentColor; flex: none; }
 .app-actions { position: relative; display: flex; align-items: center; gap: 8px; }
 .tip { position: absolute; top: 50%; left: calc(100% + 7px); z-index: 5; transform: translateY(-50%); visibility: hidden; pointer-events: none; white-space: nowrap; background: var(--ink); color: white; border-radius: 3px; padding: 3px 7px; font-size: 12px; }
-.icon-button:focus-visible .tip, .icon-button:hover .tip { visibility: visible; }
+.icon-button:focus-visible .tip { visibility: visible; }
+@media (hover: hover) and (pointer: fine) {
+  .icon-button:hover .tip { visibility: visible; }
+  .nav-rail .icon-button[aria-current="page"]:hover:not(:focus-visible) .tip { visibility: hidden; }
+}
 .app-actions > .icon-button { border-radius: 4px; }
 .app-actions > .icon-button .tip { top: calc(100% + 4px); right: 0; left: auto; transform: none; }
 .app-actions > .icon-button[aria-expanded="true"] .tip { visibility: hidden; }
@@ -49,7 +53,6 @@ dialog::backdrop { background: rgb(27 40 60 / 36%); }
 }
 @media (max-width: 600px) {
   #app-menu > button { min-height: 40px; }
-  .workspace-header { padding-inline: 12px; }
   .workspace-meta { margin-left: 0; }
 }
 
@@ -67,4 +70,11 @@ dialog::backdrop { background: rgb(27 40 60 / 36%); }
 }
 
 .entry-link { display: none; }
-.dataset-view [data-entry=workspace], .workspace-live [data-entry=datasets] { display: inline; }
+.dataset-view [data-entry=workspace], .workspace-live [data-entry=datasets] { display: inline-flex; }
+.app-actions a { flex: none; font-size: 12px; text-decoration: none; white-space: nowrap; }
+@media (max-width: 600px) {
+  .app-actions { gap: 4px; }
+  .app-actions a { padding-inline: 7px; }
+  .dataset-view #runtime-label { display: none; }
+  .dataset-view #sheet-status { flex-basis: 100%; }
+}

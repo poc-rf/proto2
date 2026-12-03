@@ -24,6 +24,13 @@
   font-weight: 700;
   line-height: 32px;
   white-space: nowrap;
-  /* Align the visible letters with the center of the product mark. */
-  translate: 0 -.1em;
+  letter-spacing: -.02em;
+}
+
+@media (max-width: 600px) {
+  .app-header { gap: 6px; padding-inline: var(--page-gutter); }
+  .header-home { gap: 8px; }
+  .brand { gap: 5px; }
+  .brand-text { font-size: 16px; }
+  .brand-mark { width: 20px; height: 20px; }
 }

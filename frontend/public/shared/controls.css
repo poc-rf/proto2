@@ -5,7 +5,7 @@
   flex-wrap: wrap;
   gap: 4px 8px;
   min-height: var(--page-header-height);
-  padding: 4px 14px;
+  padding: 4px var(--page-gutter);
   border-bottom: 1px solid var(--line);
   background: var(--paper);
 }

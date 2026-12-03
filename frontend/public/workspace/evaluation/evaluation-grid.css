@@ -21,6 +21,7 @@
 
 @media (max-width: 600px), (pointer: coarse) {
   :is(#values, #sheet-totals) :is(td, th) { height: 40px; }
+  .eval col:first-child { width: 136px; }
 }
 
 #parameter-sheet thead { box-shadow: 0 1px var(--control); }
