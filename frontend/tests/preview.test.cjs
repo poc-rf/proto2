@@ -53,6 +53,16 @@ test("the static preview preserves the workspace flow and gallery without an API
     "43",
     "42",
   ]);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const heights = await page.evaluate(() => {
+      const body = document.querySelector("#values tr");
+      const summary = document.querySelector("#sheet-totals tr");
+      return [body.getBoundingClientRect().height, summary.getBoundingClientRect().height];
+    });
+    assert.deepEqual(heights, width === 390 ? [40, 40] : [32, 32]);
+  }
+  await page.setViewportSize({ width: 1440, height: 800 });
   await page.getByRole("button", { name: "모델 설정", exact: true }).click();
   assert.equal(await page.getByRole("tab", { name: "서버 연결", exact: true }).isVisible(), true);
 

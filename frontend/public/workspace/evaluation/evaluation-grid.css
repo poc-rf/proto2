@@ -15,12 +15,12 @@
 .eval .pred-head { border-left: 2px solid var(--action); background: var(--selected); color: var(--action-hover); }
 .eval table[data-evaluation] tbody td:last-child { border-left: 2px solid var(--action); }
 .eval tbody td { text-align: right; font-variant-numeric: tabular-nums; }
-#values td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#values, #sheet-totals) td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #values td.empty { color: var(--muted); font-style: italic; }
 #sheet-status:empty { display: none; }
 
 @media (max-width: 600px), (pointer: coarse) {
-  #values :is(td, th) { height: 40px; }
+  :is(#values, #sheet-totals) :is(td, th) { height: 40px; }
 }
 
 #parameter-sheet thead { box-shadow: 0 1px var(--control); }
@@ -80,7 +80,7 @@
 #parameter-sheet #values :is(th, td) { cursor: cell; user-select: none; }
 #values td { padding-inline: 10px; }
 @media (min-width: 601px) and (pointer: fine) {
-  #values :is(th, td) { height: 32px; }
+  :is(#values, #sheet-totals) :is(th, td) { height: 32px; }
 }
 #parameter-sheet td[data-match=within] { background: var(--cell-within); }
 #parameter-sheet td[data-match=outside] { background: var(--cell-outside); }
@@ -88,8 +88,8 @@
 #parameter-sheet #values .sheet-cursor { outline: 2px solid var(--action); outline-offset: -2px; }
 #sheet-totals { position: sticky; bottom: 0; z-index: 3; }
 #sheet-totals :is(th, td) {
-  height: 44px; padding: 4px 10px; border-top: 1px solid var(--control);
-  background: var(--soft); color: var(--strong); font-weight: 600; text-align: right;
+  padding-inline: 10px; border-top: 1px solid var(--control);
+  background: var(--paper); color: var(--ink); text-align: right;
   font-variant-numeric: tabular-nums;
 }
 #sheet-totals th { position: sticky; left: 0; z-index: 1; padding-inline: 12px; text-align: left; }
