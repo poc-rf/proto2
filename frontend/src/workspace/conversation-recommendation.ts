@@ -48,12 +48,13 @@ function render() {
   const busy = Boolean(pending);
   const placeholder = failure ? "조회 실패" : busy ? "불러오는 중" : "추천 대기";
   const tolerance = report?.tolerance_nm == null ? "" : " ± " + report.tolerance_nm;
-  const target = report ? report.target_cd_nm + tolerance + " nm" : "";
+  const normalized = report?.cv_unit === "normalized";
+  const target = report ? report.target_cd_nm + tolerance + (normalized ? "" : " nm") : "";
   const runId = report?.comparison_id.replace(/^cmp-/, "").slice(0, 8);
   byId("dashboard-run-name").textContent = report ? "추천 " + runId : "추천 실행";
   byId("dashboard-run-badge").hidden = !report;
   byId("dashboard-run-color").hidden = !report;
-  byId("dashboard-run-target").textContent = report ? "목표 CD " + target : "";
+  byId("dashboard-run-target").textContent = report ? (normalized ? "목표 합성 CV " : "목표 CD ") + target : "";
   retry.hidden = !failure;
   if (failure) status.textContent = failure;
   else if (busy) status.textContent = "추천 결과를 불러오는 중…";
@@ -132,8 +133,8 @@ window.recipeforgeActiveComparison.subscribe((result) => {
   const ref =
     result &&
     (result.state === "fixed" || result.state === "evaluated") &&
-    result.prediction_snapshot?.kind === "gp_bo"
-      ? result.prediction_snapshot.provenance?.source_ref
+    ["gp_bo", "train_lot4"].includes(result.prediction_snapshot?.kind ?? "")
+      ? result.prediction_snapshot?.provenance?.source_ref
       : null;
   setSource(
     ref && result

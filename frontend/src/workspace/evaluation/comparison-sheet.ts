@@ -63,7 +63,7 @@ function predictionTable(result: SheetComparison) {
 
 function render(result: SheetComparison | null) {
   const testRecipeId = result?.test_recipe?.recipe_id;
-  byId("sheet-status").textContent = result?.state === "evaluated" ? "공정 성능 · CV 실측 미제공" : "";
+  byId("sheet-status").textContent = result?.state === "evaluated" ? "Test LOT 비교 · 합성 CV" : "";
   if (result?.state === "evaluated" && result.evaluation) displaySheet(result.evaluation, { testRecipeId });
   else if (
     result?.table &&

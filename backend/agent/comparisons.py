@@ -1,0 +1,189 @@
+"""Rank Train recipes, freeze a recipe snapshot and evaluate against held-out LOTs."""
+
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from backend.ports import RecipeReader
+from backend.errors import WorkspaceError, missing_recipe
+
+
+def timestamp() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def number(value: float) -> str:
+    return f"{value:.8g}"
+
+
+def reference(recipe: dict) -> dict:
+    return {name: recipe[name] for name in ("recipe_id", "recipe_version")}
+
+
+def display_value(value) -> str | None:
+    return str(value) if value is not None else None
+
+
+def matches_value(value: str, baseline: str) -> bool:
+    try:
+        expected = float(baseline)
+        return abs(float(value) - expected) <= abs(expected) * 0.1
+    except ValueError:
+        return value == baseline
+
+
+def table(columns: list[dict], readings: list[dict]) -> dict:
+    parameters = dict.fromkeys(key for row in readings for key in row if key.startswith(("mv_", "cv_")))
+    return {
+        "columns": columns,
+        "rows": [
+            {
+                "parameter_key": name,
+                "cells": [
+                    {"raw_value": display_value(row[name]), "source_record": i}
+                    if row.get(name) is not None else None
+                    for row in readings
+                ],
+            }
+            for i, name in enumerate(parameters, start=1)
+        ],
+    }
+
+
+def source_ref(split: str, recipe: dict, lot: str) -> str:
+    return f"{split}:{recipe['recipe_version']}:{recipe['recipe_id']}:{lot}"
+
+
+def column(split: str, recipe: dict, lot: dict, index: int, role: str) -> dict:
+    return {
+        **reference(recipe), "role": role, "lot": index,
+        "provenance": {"source_ref": source_ref(split, recipe, lot["lot_id"])},
+        "cd_nm": {
+            "value": display_value(lot.get("cv_linewidth")), "source": "synthetic",
+            "source_ref": "cv_linewidth", "unit": "normalized",
+        },
+    }
+
+
+class ComparisonWorkflow:
+    def __init__(self, data: RecipeReader):
+        self.data = data
+
+    def common(self, conversation: str, request: str, state: str) -> dict:
+        return {
+            "comparison_id": "cmp-" + uuid4().hex,
+            "comparison_request_id": request,
+            "conversation_id": conversation,
+            "revision": 1,
+            "state": state,
+            "updated_at": timestamp(),
+            "cv_unit": "normalized",
+        }
+
+    def rank(
+        self, conversation: str, request: str, target: float, tolerance: float,
+        test_recipe_id: str | None, question: str,
+    ) -> dict:
+        train = self.data.targets("train")
+        if not train:
+            raise WorkspaceError(422, "empty_train", "Train에 합성 CV가 있는 레시피가 없습니다.")
+        test_refs = {recipe["recipe_id"]: recipe for recipe in self.data.recipe_refs("test")}
+        if test_refs.keys() & {recipe["recipe_id"] for recipe in train}:
+            raise WorkspaceError(422, "split_overlap", "Train과 Test의 레시피 ID가 겹칩니다.")
+        test = test_refs.get(test_recipe_id) if test_recipe_id else None
+        if test_recipe_id and not test:
+            raise missing_recipe()
+        ranked = sorted(train, key=lambda recipe: (abs(recipe["value"] - target), recipe["recipe_id"]))
+        scores = [
+            {
+                **reference(recipe), "representative_cd_nm": number(recipe["value"]),
+                "distance_nm": number(abs(recipe["value"] - target)), "rank": index,
+            }
+            for index, recipe in enumerate(ranked, start=1)
+        ]
+        return {
+            **self.common(conversation, request, "ranked"),
+            "agent_tool": "recommend", "scores": scores, "eligible": [reference(row) for row in scores],
+            "table": {"columns": [], "rows": []}, "test_recipe": test, "test_refs": list(test_refs.values()),
+            "target": target, "tolerance": tolerance, "question": question,
+            "comparison_reply": [{
+                "text": f"목표 합성 CV {number(target)}에 가장 가까운 Train lot4는 {ranked[0]['recipe_id']}입니다."
+            }],
+        }
+
+    def train_lot(self, recipe: dict) -> tuple[dict, dict]:
+        if self.data.version("train") != recipe["recipe_version"]:
+            raise WorkspaceError(409, "dataset_changed", "Train 데이터가 바뀌었습니다. 새 비교를 실행하세요.")
+        history = self.data.history("train", recipe["recipe_id"])
+        if self.data.version("train") != recipe["recipe_version"]:
+            raise WorkspaceError(409, "dataset_changed", "Train 데이터가 조회 중 바뀌었습니다.")
+        return column("train", recipe, history[-1], len(history), "reference"), history[-1]
+
+    def manual(self, conversation: str, request: str, refs: list[dict]) -> dict:
+        sources = [self.train_lot(ref) for ref in refs]
+        return {
+            **self.common(conversation, request, "manual"),
+            "references": refs,
+            "table": table([col for col, _ in sources], [row for _, row in sources]),
+            "comparison_reply": [{"text": f"Train 레시피 {len(refs)}개의 최종 LOT를 나란히 표시했습니다."}],
+        }
+
+    def propose(self, comparison: dict, recipe: dict) -> dict:
+        if recipe not in comparison.get("eligible", []):
+            raise WorkspaceError(422, "candidate_invalid", "현재 비교의 Train 후보를 선택하세요.")
+        col, lot = self.train_lot(recipe)
+        col["role"] = "prediction"
+        return {
+            **comparison, "state": "proposed", "candidate": recipe,
+            "table": table([col], [lot]), "snapshot": lot,
+            "prediction_snapshot": {
+                **recipe, "kind": "train_lot4", "cd_nm": col["cd_nm"], "provenance": col["provenance"],
+            },
+            "comparison_reply": [{"text": f"{recipe['recipe_id']}의 최종 LOT를 추천안으로 저장했습니다."}],
+        }
+
+    def confirm(self, comparison: dict) -> dict:
+        updated = {**comparison, "state": "fixed"}
+        if updated["test_recipe"]:
+            updated = self.evaluate(updated)
+        return updated
+
+    def evaluate(self, comparison: dict) -> dict:
+        recipe = comparison["test_recipe"]
+        if not recipe:
+            raise WorkspaceError(409, "test_required", "추천을 준비할 때 Test 레시피를 지정하세요.")
+        if self.data.version("test") != recipe["recipe_version"]:
+            raise WorkspaceError(409, "dataset_changed", "Test 데이터가 바뀌었습니다. 새 비교를 실행하세요.")
+        history = self.data.history("test", recipe["recipe_id"])
+        if len(history) != 4:
+            raise WorkspaceError(422, "invalid_history", "Test 레시피에는 정확히 네 LOT가 필요합니다.")
+        if self.data.version("test") != recipe["recipe_version"]:
+            raise WorkspaceError(409, "dataset_changed", "Test 데이터가 조회 중 바뀌었습니다.")
+        evaluation = table(
+            [column("test", recipe, row, i, "history") for i, row in enumerate(history, start=1)]
+            + comparison["table"]["columns"],
+            [*history, comparison["snapshot"]],
+        )
+        rows = evaluation["rows"]
+        matches = [
+            [
+                "unavailable" if row["parameter_key"].startswith("cv_") or not cell or not row["cells"][-1]
+                else "within" if matches_value(cell["raw_value"], row["cells"][-1]["raw_value"]) else "outside"
+                for cell in row["cells"][:-1]
+            ]
+            for row in rows
+        ]
+        evaluation["matches"] = matches
+        evaluation["scores"] = [
+            {
+                "matched": states.count("within"),
+                "total": len(states) - states.count("unavailable"),
+                "unavailable": states.count("unavailable"),
+                "percent": 100 * states.count("within") / (len(states) - states.count("unavailable"))
+                if any(state != "unavailable" for state in states) else None,
+            }
+            for states in zip(*matches)
+        ]
+        return {
+            **comparison, "state": "evaluated", "evaluation": evaluation,
+            "comparison_reply": [{"text": "고정한 추천과 Test의 네 LOT를 비교했습니다. 수치형 MV는 예측값의 ±10% 범위로 비교했습니다."}],
+        }

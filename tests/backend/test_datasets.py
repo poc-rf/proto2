@@ -5,7 +5,7 @@ from pathlib import Path
 import pyarrow as pa
 from pyarrow import parquet
 
-from backend.datasets import Lot, read_sheet
+from backend.adapters.dataset_sheet import Lot, read_sheet
 
 
 class DatasetSheetTests(unittest.TestCase):

@@ -71,6 +71,7 @@ export interface MoveEvidence {
   }[];
 }
 export interface RecommendationReport {
+  cv_unit?: "normalized" | "nm";
   recipe_id: string;
   comparison_id: string;
   conversation_id: string;

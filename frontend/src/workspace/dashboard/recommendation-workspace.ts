@@ -74,7 +74,7 @@ function overview(recipe: RecommendationReport | null, target: string) {
     ["Train 시작 레시피", recipe.recipe_id],
     ["그룹 조건", groups.join(" · ")],
     ["목표 CD", target],
-    ["추천 합성 CD", recipe.predicted_cd_nm == null ? "" : recipe.predicted_cd_nm + " nm"],
+    [(recipe.cv_unit === "normalized" ? "추천 합성 CV" : "추천 합성 CD"), recipe.predicted_cd_nm == null ? "" : recipe.predicted_cd_nm + (recipe.cv_unit === "normalized" ? "" : " nm")],
     ["갱신 시각", time.format(new Date(recipe.updated_at))],
     ["추천 지문", recipe.prediction_source_ref],
     ["비교 ID", recipe.comparison_id],

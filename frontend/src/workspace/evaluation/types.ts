@@ -11,6 +11,7 @@ export interface LotScore {
 }
 export interface CdReading {
   value?: string | number | null;
+  unit?: "normalized" | "nm";
   source: "synthetic" | "assumed" | "provided" | "unavailable";
   source_ref?: string;
   generator_version?: string;

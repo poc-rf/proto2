@@ -25,10 +25,10 @@ function plottable(raw: string): raw is `${number}` {
   return kind(raw) === "number" && Number.isFinite(value) && (value !== 0 || compareNumbers(raw, "0") === 0);
 }
 
-function cdReading(raw: string, boundaries: (string | null)[] = []) {
+function cdReading(raw: string, boundaries: (string | null)[] = [], unit = " nm") {
   const value = node("span", raw);
   value.dataset.raw = raw;
-  value.title = raw + " nm";
+  value.title = raw + unit;
   if (!plottable(raw)) return value;
   const rounded = formatCD(raw);
   const text = rounded === "0" && compareNumbers(raw, "0") !== 0 ? smallCD.format(raw) : rounded;
@@ -86,7 +86,8 @@ function metrics(rows: Metric[]) {
   return list;
 }
 
-function targetPanel(target: TargetAnalysis | undefined, empty: string) {
+function targetPanel(target: TargetAnalysis | undefined, empty: string, normalized: boolean) {
+  const unit = normalized ? "" : " nm";
   const card = panel("목표 CD 오차", "target_spec", "합성 CD 예측 허용 범위");
   if (!target) {
     card.append(node("p", empty, "result-placeholder"));
@@ -101,11 +102,11 @@ function targetPanel(target: TargetAnalysis | undefined, empty: string) {
   card.querySelector("header")!.append(verdict);
   card.append(reading("절대오차", cdReading(target.absolute_error_nm, [target.tolerance_nm]), "nm"));
   const rows: Metric[] = [
-    ["목표 CD", target.target_nm + " nm"],
-    ["추천 합성 CD", cdReading(target.predicted_nm, [target.lower_nm, target.upper_nm]), " nm"],
+    [normalized ? "목표 합성 CV" : "목표 CD", target.target_nm + unit],
+    [normalized ? "추천 합성 CV" : "추천 합성 CD", cdReading(target.predicted_nm, [target.lower_nm, target.upper_nm], unit), unit],
   ];
   if (target.lower_nm != null && target.upper_nm != null) {
-    rows.push(["허용 범위", target.lower_nm + " – " + target.upper_nm + " nm"]);
+    rows.push(["허용 범위", target.lower_nm + " – " + target.upper_nm + unit]);
   }
   card.append(metrics(rows));
   return card;
@@ -308,7 +309,7 @@ function panels(recipe: RecommendationReport | null, placeholder: string) {
   const empty = report?.unavailable_reason || (recipe ? "분석 기록 없음" : placeholder);
   const result = document.createDocumentFragment();
   result.append(
-    targetPanel(report?.target, empty),
+    targetPanel(report?.target, empty, recipe?.cv_unit === "normalized"),
     adjustmentsPanel(report?.adjustments, empty),
     lot4MatchesPanel(report?.lot4_matches, empty),
     progressPanel(report?.progress, empty),

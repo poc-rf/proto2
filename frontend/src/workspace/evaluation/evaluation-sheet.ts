@@ -89,7 +89,7 @@ function renderSummary(scores: LotScore[]) {
       "개";
     cell.setAttribute("aria-label", cell.title);
   }
-  summary.insertCell().textContent = "비교 기준";
+  summary.insertCell().textContent = "기준";
 }
 
 function numericCD(cd: CdReading | null | undefined) {
@@ -109,7 +109,7 @@ function renderCD(labels: string[], sources: string[], values: (CdReading | unde
   row.className = "grid-cd";
   const label = document.createElement("th");
   label.scope = "row";
-  label.textContent = "CD (nm)";
+  label.textContent = values.some((reading) => reading?.unit === "normalized") ? "합성 CV (0–1)" : "CD (nm)";
   row.append(label);
   labels.forEach((heading, i) => {
     const cd = values[i];
@@ -119,7 +119,7 @@ function renderCD(labels: string[], sources: string[], values: (CdReading | unde
     const details = [
       sources[i],
       value !== null && cd ? cdSources[cd.source] || "CD" : "CD 미제공",
-      value !== null && cd ? cd.value + " nm" : cd?.reason,
+      value !== null && cd ? cd.value + (cd.unit === "normalized" ? "" : " nm") : cd?.reason,
       cd?.source_ref,
       cd?.generator_version,
     ];

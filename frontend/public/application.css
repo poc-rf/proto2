@@ -65,3 +65,6 @@ dialog::backdrop { background: rgb(27 40 60 / 36%); }
 @media (max-width: 600px) {
   .dataset-view .eval col:first-child { width: 148px; }
 }
+
+.entry-link { display: none; }
+.dataset-view [data-entry=workspace], .workspace-live [data-entry=datasets] { display: inline; }

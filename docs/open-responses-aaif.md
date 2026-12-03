@@ -18,6 +18,8 @@ Open Responses는 모델 공급자나 게이트웨이를 바꾸더라도 같은 
 
 ## proto2 적용 범위
 
-현재 FastAPI는 고정된 Train·Test Parquet을 읽어 평가표에 제공한다. 이 데이터셋 조회 경로와 별개로, 나중에 모델 호출을 추가할 때 Open Responses를 모델 공급자 어댑터의 계약으로 검토한다. 화면 렌더링과 레시피 데이터 조회는 각자의 인터페이스를 유지한다.
+FastAPI 작업실은 모델 제공자의 `POST /responses`를 호출한다. `GET /api/agent/tools`에서 모델에 내보내는 함수 도구 정의를 확인할 수 있다. 각 도구는 최상위에 `type: function`, `name`, `description`, `parameters`, `strict`를 둔다. 도구 인자는 서버에서도 검증한다. 함수 실행 결과는 원래 `call_id`를 가진 `function_call_output`으로 이어서 전송한다. [공식 요청 스키마](https://www.openresponses.org/reference)
 
-호환성을 검증할 때는 공급자별로 일반 응답, SSE 종료·실패, 함수 호출 왕복, 이전 응답 연결을 테스트한다. 필요한 항목이 실제로 동작하는지 공식 적합성 테스트와 애플리케이션 통합 테스트를 함께 실행해 확인한다. [공식 적합성 테스트](https://www.openresponses.org/compliance) · [명세 및 테스트 저장소](https://github.com/openresponses/openresponses)
+작업실은 도구 호출 왕복에 비스트리밍 JSON과 `store: false`를 사용한다. 서버는 호출 문맥을 이어 보내며 대화 기록은 로컬에서 저장한다. [프로젝트 실행과 HTTP 경로](backend.md)
+
+공급자의 전체 호환성을 확인할 때에는 [공식 적합성 테스트](https://www.openresponses.org/compliance)를 사용한다.

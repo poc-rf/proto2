@@ -19,6 +19,7 @@ const connected = /^https?:$/.test(location.protocol) && marker?.content === "/a
 const datasetView =
   document.querySelector<HTMLMetaElement>('meta[name="recipeforge-datasets"]')?.content === "enabled";
 document.body.classList.toggle("dataset-view", datasetView);
+document.body.classList.toggle("workspace-live", connected);
 
 function randomUUID(): string {
   if (crypto.randomUUID) return crypto.randomUUID();

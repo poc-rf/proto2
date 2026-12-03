@@ -56,6 +56,7 @@ interface ComparisonResponse extends SheetComparison, MessageResult {
   conversation_id: string;
   revision: number;
   candidate_a2ui_messages?: SurfaceMessage[];
+  evaluation_targets?: RecipeRef[];
   table: RecipeTable;
 }
 export type ComparisonResult = ComparisonResponse &

@@ -339,6 +339,13 @@ interface SourceRecord {
       submit(result, "/confirmation");
       return;
     }
+    if (context.command === "evaluate" && result.state === "fixed") {
+      const targets = result.evaluation_targets ?? [];
+      const selection = targets[optionIndex(context.value, targets.length)];
+      if (selection) submit(result, "/evaluation", selection);
+      else note("평가할 Test 레시피를 선택하세요.");
+      return;
+    }
     if (context.command === "candidate" && result.state === "ranked" && result.agent_tool !== "search") {
       const selection = result.eligible[optionIndex(context.value, result.eligible.length)];
       if (!selection) {
