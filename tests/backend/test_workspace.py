@@ -231,6 +231,23 @@ class WorkspaceTests(unittest.TestCase):
         self.assertTrue(report["changes"])
         self.assertEqual(self.client.get("/api/conversations?history_only=true").json()["items"][0]["title"], "Recommend")
 
+        with patch.object(ResponsesProvider, "create_response", side_effect=[
+            call("read_recommendation_report", {}),
+            message("Read stored report."),
+        ]) as provider:
+            followup = self.send(kind="text", request_id="report", expected_revision=1, text="Show dashboard")
+        self.assertEqual(followup.status_code, 200, followup.text)
+        first_input = provider.call_args_list[0].args[0]["input"]
+        self.assertEqual([(item["type"], item["role"]) for item in first_input], [
+            ("message", "user"), ("message", "assistant"), ("message", "user"),
+        ])
+        self.assertEqual(followup.json()["messages"][-1]["comparison_id"], comparison_id)
+        self.assertEqual(len(followup.json()["comparisons"]), 1)
+        evidence = json.loads(provider.call_args.args[0]["input"][-1]["output"])
+        self.assertEqual(evidence["result_analysis"], report["result_analysis"])
+        self.assertEqual(evidence["validation"], report["validation"])
+
+
     def test_questions_cancellation_and_provider_restriction(self):
         body = {"kind": "text", "request_id": "cancel-me", "expected_revision": 0, "text": "Cancelled"}
         cancelled = self.client.post(self.conversation_path + "/messages/cancel", json=body).json()

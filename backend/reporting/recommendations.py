@@ -67,3 +67,24 @@ def report(comparison: dict) -> dict:
             **(search_report(search, tolerance) if search else {}),
         },
     }
+
+
+def saved_reports(comparisons: list[dict]) -> list[dict]:
+    return [report(comparison) for comparison in comparisons if comparison["state"] in {"fixed", "evaluated"}]
+
+
+def validation_summary(reports: list[dict]) -> dict:
+    statuses = ("pass", "fail", "not_evaluated")
+    modules = {
+        name: {
+            status: sum(entry["validation"]["modules"][name]["status"] == status for entry in reports)
+            for status in statuses
+        }
+        for name in ("grounding", "physics_round_trip", "conformal")
+    }
+    counts = dict.fromkeys(statuses, 0)
+    for entry in reports:
+        verdicts = {stage["status"] for stage in entry["validation"]["modules"].values()}
+        combined = "fail" if "fail" in verdicts else "not_evaluated" if "not_evaluated" in verdicts else "pass"
+        counts[combined] += 1
+    return {"total": len(reports), "status_counts": counts, "modules": modules, "recent": reports[:10], "batch": None}

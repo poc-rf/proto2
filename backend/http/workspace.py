@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from backend.adapters.storage import Store
-from backend.reporting.recommendations import report
+from backend.reporting.recommendations import report, saved_reports, validation_summary
 
 
 def routes(store: Store) -> APIRouter:
@@ -17,27 +17,10 @@ def routes(store: Store) -> APIRouter:
     @router.get("/workspace/recommendations")
     def recommendations() -> dict:
         with store.transaction() as records:
-            return {"items": [
-                report(comparison) for comparison in records.list("comparison")
-                if comparison["state"] in {"fixed", "evaluated"}
-            ]}
+            return {"items": saved_reports(records.list("comparison"))}
 
     @router.get("/workspace/validation-summary")
-    def validation_summary() -> dict:
-        reports = recommendations()["items"]
-        statuses = ("pass", "fail", "not_evaluated")
-        modules = {
-            name: {
-                status: sum(entry["validation"]["modules"][name]["status"] == status for entry in reports)
-                for status in statuses
-            }
-            for name in ("grounding", "physics_round_trip", "conformal")
-        }
-        counts = dict.fromkeys(statuses, 0)
-        for entry in reports:
-            verdicts = {stage["status"] for stage in entry["validation"]["modules"].values()}
-            combined = "fail" if "fail" in verdicts else "not_evaluated" if "not_evaluated" in verdicts else "pass"
-            counts[combined] += 1
-        return {"total": len(reports), "status_counts": counts, "modules": modules, "recent": reports[:10], "batch": None}
+    def summary() -> dict:
+        return validation_summary(recommendations()["items"])
 
     return router

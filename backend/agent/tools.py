@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from backend.agent.comparisons import ComparisonWorkflow
 from backend.errors import missing_recipe
+from backend.ports import WorkspaceStore
+from backend.reporting.recommendations import report, saved_reports, validation_summary
 from src.pipelines.synthetic_cd import CD_COLUMN, CD_MAX_NM, CD_MIN_NM, CD_SPAN_NM
 
 
@@ -47,6 +49,8 @@ class ToolContext:
     conversation_id: str
     request_id: str
     question: str
+    store: WorkspaceStore
+    displayed_report: dict | None = None
     comparisons: list[dict] = field(default_factory=list)
     questions: list[str] = field(default_factory=list)
 
@@ -64,6 +68,7 @@ class FunctionTool(Generic[Arguments]):
     def definition(self) -> dict:
         parameters = self.arguments.model_json_schema()
         parameters.pop("title", None)
+        parameters.setdefault("required", [])
         return {
             "type": "function",
             "name": self.name,
@@ -126,6 +131,34 @@ def compare_train_recipes(context: ToolContext, args: CompareArguments) -> dict:
     return {"comparison_id": result["comparison_id"], "recipes": recipes}
 
 
+def read_recommendation_report(context: ToolContext, _args: ToolArguments) -> dict:
+    with context.store.transaction() as records:
+        conversation = records.require("conversation", context.conversation_id)
+        saved = [
+            item for item in conversation["comparisons"] if item["state"] in {"fixed", "evaluated"}
+        ]
+        if not saved:
+            return {"status": "not_available", "message": "이 대화에서 확정한 추천이 없습니다."}
+        latest = max(saved, key=lambda item: item["updated_at"])
+        detail = report(records.require("comparison", latest["comparison_id"]))
+    context.displayed_report = latest
+    return {
+        "status": "available",
+        "comparison_id": detail["comparison_id"],
+        "recipe_id": detail["recipe_id"],
+        "unit": detail["cv_unit"],
+        "changed_parameter_count": len(detail["changes"]),
+        "validation": detail["validation"],
+        "result_analysis": detail["result_analysis"],
+    }
+
+
+def read_validation_summary(context: ToolContext, _args: ToolArguments) -> dict:
+    with context.store.transaction() as records:
+        summary = validation_summary(saved_reports(records.list("comparison")))
+    return {name: summary[name] for name in ("total", "status_counts", "modules")}
+
+
 TOOLS = (
     FunctionTool(
         "ask_recipe_goal", "Ask the user for a CD target in nm when missing.",
@@ -150,6 +183,16 @@ TOOLS = (
     FunctionTool(
         "compare_train_recipes", "Open the evaluation grid with up to eight Train recipe lot4 records.",
         CompareArguments, compare_train_recipes,
+    ),
+    FunctionTool(
+        "read_recommendation_report",
+        "Open and read the latest confirmed recommendation dashboard for the current conversation. "
+        "Returns target CD, GP-BO progress, changed parameter count, validation and Test LOT4 match results.",
+        ToolArguments, read_recommendation_report,
+    ),
+    FunctionTool(
+        "read_validation_summary", "Read the aggregated validation pass and fail counts across saved recommendations.",
+        ToolArguments, read_validation_summary,
     ),
 )
 

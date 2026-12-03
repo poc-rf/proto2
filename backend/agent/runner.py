@@ -22,7 +22,7 @@ def respond(
     instructions: str,
 ) -> str:
     registry = {tool.name: tool for tool in TOOLS}
-    context = list(messages)
+    context = [{"type": "message", **message} for message in messages]
     calls_made = 0
     seen_calls = set()
     for _ in range(6):
