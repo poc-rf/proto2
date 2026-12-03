@@ -1,8 +1,8 @@
 from argparse import ArgumentParser, Namespace
 from pathlib import Path
 
-from proto2.commands.command import Command
-from proto2.steps.data_serialization import (
+from pipelines.commands.command import Command
+from pipelines.steps.data_serialization import (
     DEFAULT_OUTPUT,
     SerializedData,
     SerializationRequest,

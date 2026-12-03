@@ -5,8 +5,8 @@ from pathlib import Path
 import pyarrow as pa
 from pyarrow import parquet
 
-from proto2.pipeline import Completed, Failed
-from proto2.steps.dataset_split import DatasetSplitRequest, dataset_split
+from pipelines.pipeline import Completed, Failed
+from pipelines.steps.data_split import DatasetSplitRequest, data_split
 
 
 class DatasetSplitTests(unittest.TestCase):
@@ -28,7 +28,7 @@ class DatasetSplitTests(unittest.TestCase):
 
     def test_preserves_all_rows_with_disjoint_recipe_groups(self):
         self.write(self.rows)
-        result = dataset_split.run(self.request)
+        result = data_split.run(self.request)
         self.assertIsInstance(result, Completed)
         train = parquet.read_table(self.output / "data_train.parquet")
         test = parquet.read_table(self.output / "data_test.parquet")
@@ -41,17 +41,17 @@ class DatasetSplitTests(unittest.TestCase):
         self.assertCountEqual(train.to_pylist() + test.to_pylist(), self.rows)
 
         self.write(list(reversed(self.rows)))
-        self.assertIsInstance(dataset_split.run(self.request), Completed)
+        self.assertIsInstance(data_split.run(self.request), Completed)
         self.assertEqual(set(parquet.read_table(self.output / "data_test.parquet")["recipe_id"].to_pylist()), test_ids)
 
     def test_one_recipe_fails_without_replacing_existing_outputs(self):
         self.write(self.rows)
-        self.assertIsInstance(dataset_split.run(self.request), Completed)
+        self.assertIsInstance(data_split.run(self.request), Completed)
         paths = [self.output / "data_train.parquet", self.output / "data_test.parquet"]
         before = [path.read_bytes() for path in paths]
 
         self.write(self.rows[:1])
-        result = dataset_split.run(self.request)
+        result = data_split.run(self.request)
 
         self.assertIsInstance(result, Failed)
         self.assertIn("at least two distinct recipe IDs", str(result.error))
@@ -59,7 +59,7 @@ class DatasetSplitTests(unittest.TestCase):
 
     def test_invalid_fraction_creates_no_output(self):
         request = DatasetSplitRequest(self.source, self.output, test_fraction=1)
-        result = dataset_split.run(request)
+        result = data_split.run(request)
         self.assertIsInstance(result, Failed)
         self.assertEqual(result.step, "validate_request")
         self.assertFalse(self.output.exists())

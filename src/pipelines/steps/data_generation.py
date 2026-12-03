@@ -6,8 +6,8 @@ from pathlib import Path
 from random import Random
 from typing import TextIO, Union
 
-from proto2.artifact_io import atomic_output_path
-from proto2.pipeline import Pipeline
+from pipelines.artifact_io import atomic_output_path
+from pipelines.pipeline import Pipeline
 
 # Each family has 50 virtual channels. Values are normalized synthetic settings.
 MV_FAMILIES = (

@@ -5,8 +5,8 @@ from pathlib import Path
 import pyarrow as pa
 from pyarrow import parquet
 
-from proto2.pipeline import Completed, Failed
-from proto2.steps.data_synthesis import CvSynthesisRequest, CvSynthesisResult, data_synthesis
+from pipelines.pipeline import Completed, Failed
+from pipelines.steps.data_synthesis import CvSynthesisRequest, CvSynthesisResult, data_synthesis
 
 
 class DataSynthesisTests(unittest.TestCase):

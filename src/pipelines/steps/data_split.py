@@ -8,8 +8,8 @@ from random import Random
 from tempfile import TemporaryDirectory
 from typing import Tuple
 
-from proto2.pipeline import Pipeline
-from proto2.steps.data_synthesis import DEFAULT_CV_OUTPUT
+from pipelines.pipeline import Pipeline
+from pipelines.steps.data_synthesis import DEFAULT_CV_OUTPUT
 
 TRAIN_FILENAME = "data_train.parquet"
 TEST_FILENAME = "data_test.parquet"
@@ -105,7 +105,7 @@ def split_dataset(request: DatasetSplitRequest) -> DatasetSplitResult:
         test_recipes = pa.array(recipes[:test_count], type=pa.string())
 
         request.output_directory.mkdir(parents=True, exist_ok=True)
-        with TemporaryDirectory(dir=request.output_directory, prefix=".dataset-split-") as directory:
+        with TemporaryDirectory(dir=request.output_directory, prefix=".data-split-") as directory:
             staging = Path(directory)
             with parquet.ParquetWriter(staging / train_path.name, schema) as train_writer:
                 with parquet.ParquetWriter(staging / test_path.name, schema) as test_writer:
@@ -127,7 +127,7 @@ def split_dataset(request: DatasetSplitRequest) -> DatasetSplitResult:
     )
 
 
-dataset_split = (
+data_split = (
     Pipeline.start("validate_request", validate_request)
     .then("split_dataset", split_dataset)
 )

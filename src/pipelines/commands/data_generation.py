@@ -2,8 +2,8 @@ import sys
 from argparse import ArgumentParser, Namespace
 from pathlib import Path
 
-from proto2.commands.command import Command
-from proto2.steps.data_generation import DEFAULT_RAW_OUTPUT, GenerationRequest, data_generation
+from pipelines.commands.command import Command
+from pipelines.steps.data_generation import DEFAULT_RAW_OUTPUT, GenerationRequest, data_generation
 
 
 def configure(parser: ArgumentParser) -> None:

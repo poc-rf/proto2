@@ -4,8 +4,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Tuple
 
-from proto2.artifact_io import atomic_output_path
-from proto2.pipeline import Pipeline
+from pipelines.artifact_io import atomic_output_path
+from pipelines.pipeline import Pipeline
 
 if TYPE_CHECKING:
     from pyarrow import Table

@@ -1,21 +1,21 @@
-"""Run a registered proto2 pipeline from the command line."""
+"""Run a registered data pipeline from the command line."""
 
 import argparse
 import sys
 from typing import Optional, Sequence
 
-from proto2.commands import data_generation, data_serialization, data_synthesis, dataset_split
+from pipelines.commands import data_generation, data_serialization, data_synthesis, data_split
 
 COMMANDS = (
     data_generation.command,
     data_serialization.command,
     data_synthesis.command,
-    dataset_split.command,
+    data_split.command,
 )
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Run a proto2 pipeline.")
+    parser = argparse.ArgumentParser(description="Run a data pipeline.")
     subparsers = parser.add_subparsers(dest="pipeline", required=True)
 
     for command in COMMANDS:

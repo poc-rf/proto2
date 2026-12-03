@@ -2,8 +2,8 @@ import csv
 from io import StringIO
 import unittest
 
-from proto2.pipeline import Completed, Failed
-from proto2.steps.data_generation import GenerationRequest, data_generation
+from pipelines.pipeline import Completed, Failed
+from pipelines.steps.data_generation import GenerationRequest, data_generation
 
 
 class DataGenerationTests(unittest.TestCase):

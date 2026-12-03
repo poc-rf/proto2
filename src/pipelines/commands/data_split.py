@@ -1,14 +1,14 @@
 from argparse import ArgumentParser, Namespace
 from pathlib import Path
 
-from proto2.commands.command import Command
-from proto2.steps.dataset_split import (
+from pipelines.commands.command import Command
+from pipelines.steps.data_split import (
     DEFAULT_CV_OUTPUT,
     DEFAULT_SEED,
     DEFAULT_TEST_FRACTION,
     DatasetSplitRequest,
     DatasetSplitResult,
-    dataset_split,
+    data_split,
 )
 
 
@@ -32,8 +32,8 @@ def write_output(result: DatasetSplitResult) -> None:
 
 
 command = Command(
-    name="dataset_split",
-    pipeline=dataset_split,
+    name="data_split",
+    pipeline=data_split,
     configure=configure,
     read_input=read_input,
     write_output=write_output,

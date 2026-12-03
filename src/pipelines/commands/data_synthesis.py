@@ -1,8 +1,8 @@
 from argparse import ArgumentParser, Namespace
 from pathlib import Path
 
-from proto2.commands.command import Command
-from proto2.steps.data_synthesis import (
+from pipelines.commands.command import Command
+from pipelines.steps.data_synthesis import (
     DEFAULT_CV_OUTPUT,
     DEFAULT_MV_INPUT,
     CvSynthesisRequest,

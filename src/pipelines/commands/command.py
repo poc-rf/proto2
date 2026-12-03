@@ -5,7 +5,7 @@ from argparse import ArgumentParser, Namespace
 from dataclasses import dataclass
 from typing import Callable, Generic, Optional, TypeVar
 
-from proto2.pipeline import Failed, Pipeline
+from pipelines.pipeline import Failed, Pipeline
 
 Input = TypeVar("Input")
 Output = TypeVar("Output")

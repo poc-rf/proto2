@@ -7,8 +7,8 @@ from pathlib import Path
 
 from pyarrow import parquet
 
-from proto2.pipeline import Completed, Failed
-from proto2.steps.data_serialization import SerializedData, SerializationRequest, data_serialization
+from pipelines.pipeline import Completed, Failed
+from pipelines.steps.data_serialization import SerializedData, SerializationRequest, data_serialization
 
 
 class DataSerializationTests(unittest.TestCase):
@@ -33,7 +33,7 @@ class DataSerializationTests(unittest.TestCase):
             filter(None, (str(src), os.environ.get("PYTHONPATH")))
         )}
         result = subprocess.run(
-            [sys.executable, "-m", "proto2.cli", "data_serialization", "data/raw"],
+            [sys.executable, "-m", "pipelines.cli", "data_serialization", "data/raw"],
             cwd=self.workdir,
             env=env,
             capture_output=True,

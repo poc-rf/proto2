@@ -6,9 +6,9 @@ from math import fsum, isfinite
 from pathlib import Path
 from random import Random
 
-from proto2.artifact_io import atomic_output_path
-from proto2.pipeline import Pipeline
-from proto2.steps.data_serialization import DEFAULT_OUTPUT as DEFAULT_MV_INPUT
+from pipelines.artifact_io import atomic_output_path
+from pipelines.pipeline import Pipeline
+from pipelines.steps.data_serialization import DEFAULT_OUTPUT as DEFAULT_MV_INPUT
 
 DEFAULT_CV_OUTPUT = Path("data/processed/data_synthesis.parquet")
 LOT_KEYS = ("recipe_id", "lot_id")

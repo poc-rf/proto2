@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock
 
-from proto2.pipeline import Failed, Pipeline
+from pipelines.pipeline import Failed, Pipeline
 
 
 class PipelineTests(unittest.TestCase):

@@ -20,7 +20,7 @@ class CommandTests(unittest.TestCase):
 
     def run_cli(self, *args):
         return subprocess.run(
-            [sys.executable, "-m", "proto2.cli", *args],
+            [sys.executable, "-m", "pipelines.cli", *args],
             cwd=self.workdir,
             env=self.env,
             capture_output=True,
