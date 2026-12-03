@@ -16,6 +16,9 @@ export interface RequestOptions {
 
 const marker = document.querySelector<HTMLMetaElement>('meta[name="recipeforge-api"]');
 const connected = /^https?:$/.test(location.protocol) && marker?.content === "/api";
+const datasetView =
+  document.querySelector<HTMLMetaElement>('meta[name="recipeforge-datasets"]')?.content === "enabled";
+document.body.classList.toggle("dataset-view", datasetView);
 
 function randomUUID(): string {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -165,7 +168,14 @@ function waitingIndicator(message: string): HTMLSpanElement {
   label.append(message, dots);
   return label;
 }
-const runtime = { connected: Boolean(connected), randomUUID, isLoopbackAddress, request, waitingIndicator };
+const runtime = {
+  connected: Boolean(connected),
+  datasetView,
+  randomUUID,
+  isLoopbackAddress,
+  request,
+  waitingIndicator,
+};
 declare global {
   interface Window {
     recipeforgeRuntime: typeof runtime;

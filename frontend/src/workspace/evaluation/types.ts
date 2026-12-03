@@ -21,6 +21,7 @@ export interface SheetOptions {
   sources?: string[];
   cds?: (CdReading | null | undefined)[];
   evaluation?: boolean;
+  showCD?: boolean;
   predictionOnly?: boolean;
   matches?: MatchStatus[][];
   scores?: LotScore[];

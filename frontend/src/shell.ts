@@ -95,7 +95,11 @@ const pages = {
 };
 function syncPage() {
   const hash = location.hash.slice(1);
-  const page: Page = hash === "dashboard" || hash === "validation" || hash === "settings" ? hash : "work";
+  const page: Page =
+    !window.recipeforgeRuntime.datasetView &&
+    (hash === "dashboard" || hash === "validation" || hash === "settings")
+      ? hash
+      : "work";
   if (page === currentPage) return;
   const previous = currentPage;
   currentPage = page;
@@ -114,7 +118,7 @@ function syncPage() {
     button.setAttribute("aria-current", id === page ? "page" : "false");
   }
   byId("workspace").hidden = !inWorkspace;
-  agentToggle.hidden = !inWorkspace;
+  agentToggle.hidden = !inWorkspace || window.recipeforgeRuntime.datasetView;
   document.querySelector<HTMLAnchorElement>(".skip")!.href = "#" + page;
   if (page === "settings") {
     window.recipeforgeSettingsNavigation.enter();

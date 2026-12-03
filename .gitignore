@@ -2,7 +2,7 @@
 /data.parquet
 /data/processed/**/*.parquet
 
-/frontend/node_modules/
+node_modules/
 /frontend/dist/
 /frontend/**/*.tsbuildinfo
 /frontend/playwright-report/

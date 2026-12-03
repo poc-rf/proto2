@@ -53,6 +53,7 @@ export interface PageElements {
   "dashboard-tab-overview": "button";
   "dashboard-validation-heading": "h2";
   "dashboard-validation-panels": "div";
+  "dataset-preview-link": "a";
   "dataset-test": "select";
   "dataset-train": "select";
   "datasets-button": "button";
@@ -64,6 +65,8 @@ export interface PageElements {
   "draft-references": "div";
   "empty-grid": "tbody";
   "evaluate": "section";
+  "evaluation-dataset": "select";
+  "evaluation-dataset-controls": "label";
   "example-description": "span";
   "filter": "input";
   "filter-empty": "tbody";

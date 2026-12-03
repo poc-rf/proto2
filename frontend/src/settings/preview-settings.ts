@@ -3,7 +3,7 @@ import type { PreviewSettings, PreviewModelChange } from "./contracts";
 
 (() => {
   "use strict";
-  if (window.recipeforgeRuntime.connected) return;
+  if (window.recipeforgeRuntime.connected || window.recipeforgeRuntime.datasetView) return;
 
   let savedSettings: PreviewSettings = {
     provider: "local",

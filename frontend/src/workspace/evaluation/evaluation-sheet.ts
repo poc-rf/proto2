@@ -135,6 +135,7 @@ function mount(
     sources = [],
     cds = [],
     evaluation = true,
+    showCD = true,
     predictionOnly = false,
     matches = [],
     scores = [],
@@ -157,7 +158,7 @@ function mount(
     if (sources[index - 1]) th.title = sources[index - 1];
     heading.append(th);
   }
-  renderCD(labels, sources, cds);
+  if (showCD) renderCD(labels, sources, cds);
   emptyResult.rows[0].cells[0].colSpan = heading.cells.length;
   table.tFoot!.replaceChildren();
   table.tFoot!.hidden = !evaluation;

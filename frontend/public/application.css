@@ -52,3 +52,16 @@ dialog::backdrop { background: rgb(27 40 60 / 36%); }
   .workspace-header { padding-inline: 12px; }
   .workspace-meta { margin-left: 0; }
 }
+
+.dataset-view #dashboard-link,
+.dataset-view #validation-link,
+.dataset-view .shared-tools,
+.dataset-view #agent-panel,
+.dataset-view #work-splitter { display: none; }
+.dataset-view #workspace { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.dataset-view .eval col:first-child { width: 260px; }
+#evaluation-dataset-controls { display: inline-flex; align-items: center; gap: 6px; }
+#evaluation-dataset { max-width: 100%; }
+@media (max-width: 600px) {
+  .dataset-view .eval col:first-child { width: 148px; }
+}

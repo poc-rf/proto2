@@ -440,7 +440,7 @@ function startPreviewChat(currentSettings: () => PreviewSettings) {
   draw();
 }
 
-if (!window.recipeforgeRuntime.connected) {
+if (!window.recipeforgeRuntime.connected && !window.recipeforgeRuntime.datasetView) {
   const currentSettings = window.recipeforgeSettings.current;
   if (!currentSettings) throw new Error("미리보기 모델 설정을 불러올 수 없습니다.");
   startPreviewChat(currentSettings);

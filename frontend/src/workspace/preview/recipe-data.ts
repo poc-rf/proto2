@@ -20,7 +20,7 @@ declare global {
 
 (() => {
   "use strict";
-  if (window.recipeforgeRuntime.connected) return;
+  if (window.recipeforgeRuntime.connected || window.recipeforgeRuntime.datasetView) return;
   // 예시 CSV는 UTF-8, LF 및 parameter,value 헤더를 사용한다.
   const sampleFiles: Record<"A" | "B", PreviewFile> = {
     B: {
