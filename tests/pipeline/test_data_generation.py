@@ -49,6 +49,13 @@ class DataGenerationTests(unittest.TestCase):
                         self.assertAlmostEqual(change * 2, previous_changes[index], delta=0.000003)
                 previous_changes = changes
 
+    def test_recipes_share_baseline_settings(self):
+        _, *rows = list(csv.reader(StringIO(self.generate())))
+        first_final, second_final = rows[3], rows[7]
+        common = sum(first == second for first, second in zip(first_final[2:], second_final[2:], strict=True))
+        self.assertGreaterEqual(common, 1800)
+        self.assertLess(common, 2000)
+
     def test_seed_reproduces_history(self):
         self.assertEqual(self.generate(), self.generate())
         self.assertNotEqual(self.generate(), self.generate(seed=43))

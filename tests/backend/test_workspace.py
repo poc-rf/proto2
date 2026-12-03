@@ -11,7 +11,7 @@ from pyarrow import parquet
 
 from backend.adapters.parquet import RecipeData
 from backend.adapters.responses import ResponsesProvider
-from backend.services.recommendation import proposal, validate
+from backend.services.recommendation import conformal, proposal, validate
 from backend.app import create_app
 
 
@@ -35,16 +35,16 @@ class WorkspaceTests(unittest.TestCase):
         self.named = root / "datasets"
         self.app = create_app(self.processed, root, root / "workspace.sqlite3")
         self.client = TestClient(self.app)
-        for split, names in (("train", list("abcdefgh")), ("test", ["b", "a"])):
+        for split, names in (("train", [f"{index:02d}" for index in range(24)]), ("test", ["b", "a"])):
             parquet.write_table(pa.Table.from_pylist([
                 {
                     "recipe_id": f"{split}-{name}", "lot_id": f"lot-{lot}",
                     "mv_example": [0.45, 0.5, 0.55, 0.6][lot - 1],
                     "mv_expose_field_r01_c01_exposure_dose": 0.45,
                     "mv_expose_field_r01_c01_focus_offset": 0.45,
-                    "cd_nm": 38 + (i + 1) / 250,
+                    "cd_nm": 38.02,
                 }
-                for i, name in enumerate(names) for lot in range(1, 5)
+                for name in names for lot in range(1, 5)
             ]), self.processed / f"data_{split}.parquet")
         self.settings = {
             "expected_revision": 0, "request_id": "settings-1",
@@ -159,7 +159,7 @@ class WorkspaceTests(unittest.TestCase):
             self.assertFalse(schema["additionalProperties"])
             self.assertEqual(set(schema["required"]), set(schema["properties"]))
         catalog = self.client.get("/api/scenarios").json()["items"][0]
-        self.assertEqual((catalog["reference_count"], catalog["test_count"]), (8, 2))
+        self.assertEqual((catalog["reference_count"], catalog["test_count"]), (24, 2))
         request = {"kind": "text", "request_id": "msg", "expected_revision": 0, "text": "Recommend"}
         with patch.object(ResponsesProvider, "create_response", side_effect=[
             call("rank_recipes", {"target": 40, "tolerance": 0.12}),
@@ -212,6 +212,8 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(evaluated["state"], "evaluated")
         self.assertEqual(len(evaluated["evaluation"]["columns"]), 5)
         self.assertTrue(all(row["total"] == 3 for row in evaluated["evaluation"]["scores"]))
+        self.assertEqual(evaluated["evaluation"]["lot4_passed"],
+                         evaluated["evaluation"]["scores"][-1]["matched"] >= 3)
         report = self.client.get("/api/workspace/recommendations/" + comparison_id).json()
         self.assertEqual(report["cv_unit"], "nm")
         target = report["result_analysis"]["target"]
@@ -220,14 +222,20 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(stages["physics_round_trip"]["status"], "pass")
         self.assertEqual(stages["grounding"]["status"], "pass")
         conformal = stages["conformal"]
-        self.assertEqual(conformal["calibration_count"], 4)
+        self.assertEqual(conformal["calibration_count"], 9)
         self.assertTrue(set(conformal["calibration_recipe_ids"]).isdisjoint(
             candidate["recipe_id"] for candidate in ranked["eligible"]
         ))
         self.assertTrue(all(recipe.startswith("train-") for recipe in conformal["calibration_recipe_ids"]))
         self.assertEqual(conformal["status"], "pass")
-        self.assertEqual(conformal["coverage"], {"covered": 4, "total": 4})
+        self.assertEqual(conformal["coverage"], {"covered": 3, "total": 3, "fraction": 1.0})
+        self.assertEqual(conformal["nominal_coverage"], 0.9)
+        self.assertTrue(set(conformal["holdout_recipe_ids"]).isdisjoint(
+            {*conformal["calibration_recipe_ids"], *(candidate["recipe_id"] for candidate in ranked["eligible"])}
+        ))
+        self.assertTrue(all(recipe.startswith("train-") for recipe in conformal["holdout_recipe_ids"]))
         self.assertGreater(len(report["result_analysis"]["progress"]["points"]), 1)
+        self.assertEqual(report["result_analysis"]["adjustments"]["recommended_changes"], len(report["changes"]))
         self.assertTrue(report["changes"])
         self.assertEqual(self.client.get("/api/conversations?history_only=true").json()["items"][0]["title"], "Recommend")
 
@@ -271,17 +279,40 @@ class WorkspaceTests(unittest.TestCase):
 
 
 class RecommendationVerificationTests(unittest.TestCase):
+    def test_conformal_distinguishes_holdout_coverage_from_target_containment(self):
+        seed = {
+            "mv_expose_field_r01_c01_exposure_dose": 0.5,
+            "mv_expose_field_r01_c01_focus_offset": 0.5,
+        }
+        calibration = {f"c{i}": {**seed, "cd_nm": 40 + i / 100} for i in range(1, 10)}
+        holdout = {f"h{i}": {**seed, "cd_nm": 40.03} for i in range(8)}
+        holdout["h8"] = {**seed, "cd_nm": 40.2}
+
+        result = conformal({"cd_nm": 40}, calibration, holdout, 40, 0.05)
+        self.assertEqual(result["status"], "fail")
+        self.assertEqual(result["target_relation"], "overlap")
+        self.assertEqual(result["quantile_rank"], 9)
+        self.assertAlmostEqual(float(result["radius_nm"]), 0.09)
+        self.assertEqual(result["coverage"]["covered"], 8)
+
+        accepted = conformal({"cd_nm": 40}, calibration, {**holdout, "h9": holdout["h0"]}, 40, 0.05)
+        self.assertEqual(accepted["status"], "pass")
+        self.assertEqual(accepted["target_relation"], "overlap")
+        self.assertEqual(conformal({"cd_nm": 40}, calibration, calibration, 40, 0.05)["status"], "not_evaluated")
+        self.assertEqual(conformal({"cd_nm": 40}, {}, holdout, 40, 0.05)["status"], "not_evaluated")
+
+
     def test_replay_mismatch_and_insufficient_calibration_are_distinguished(self):
         seed = {
             "mv_expose_field_r01_c01_exposure_dose": 0.4,
             "mv_expose_field_r01_c01_focus_offset": 0.4,
         }
         snapshot, evidence = proposal(seed, 38, 0.12)
-        report = validate(snapshot, seed, evidence, [], 38, 0.12)["modules"]
+        report = validate(snapshot, seed, evidence, {}, {}, 38, 0.12)["modules"]
         self.assertEqual(report["physics_round_trip"]["status"], "pass")
         self.assertEqual(report["conformal"]["status"], "not_evaluated")
         snapshot["cd_nm"] += 0.4
-        report = validate(snapshot, seed, evidence, [], 38, 0.12)["modules"]
+        report = validate(snapshot, seed, evidence, {}, {}, 38, 0.12)["modules"]
         self.assertEqual(report["physics_round_trip"]["status"], "fail")
         self.assertEqual(report["conformal"]["status"], "not_evaluated")
 

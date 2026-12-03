@@ -2,7 +2,7 @@
 
 from backend.agent.comparisons import number
 from backend.errors import WorkspaceError
-from src.pipelines.synthetic_cd import CD_COLUMN, CD_MAX_NM, CD_MIN_NM
+from src.pipelines.synthetic_cd import CD_COLUMN
 
 
 def lot4_report(evaluation: dict | None, changes: list[dict]) -> dict:
@@ -13,30 +13,38 @@ def lot4_report(evaluation: dict | None, changes: list[dict]) -> dict:
     scores = []
     for changed in (True, False):
         values = [match[-1] for row, match in rows if (row["parameter_key"] in keys) == changed]
-        total = len(values) - values.count("unavailable")
+        total = len(values) if "lot4_passed" in evaluation else len(values) - values.count("unavailable")
         matched = values.count("within")
         scores.append({"matched": matched, "total": total, "unavailable": values.count("unavailable"),
                        "percent": 100 * matched / total if total else None})
     return {"status": "evaluated", "changed": scores[0], "retained": scores[1],
-            "excluded": sum(score["unavailable"] for score in scores)}
+            "excluded": sum(score["unavailable"] for score in scores), "passed": evaluation.get("lot4_passed")}
 
 
 def search_report(search: dict, tolerance: float) -> dict:
     trace = search["trace"]
     start, best = trace[0]["error"], trace[-1]["best_error"]
-    return {"progress": {
+    result = {"progress": {
         "status": "evaluated", "start_error_nm": number(start), "recommended_error_nm": number(best),
         "tolerance_nm": number(tolerance), "improvement_percent": 100 * (start - best) / start if start else 0,
         "first_in_spec_trial": next((item["trial"] for item in trace if item["error"] <= tolerance), None),
         "points": [{"trial": item["trial"], "best_error_nm": number(item["best_error"])} for item in trace],
     }}
+    if all("changed_keys" in item for item in trace):
+        feasible = [item["changed_keys"] for item in trace if item["error"] <= tolerance]
+        minimum = min(feasible, default=None)
+        result["adjustments"] = {
+            "status": "evaluated", "scope": "full_trace", "recommended_changes": len(search["changes"]),
+            "candidate_count": len(trace), "feasible_count": len(feasible),
+            "minimum_changes": minimum, "optimal_count": feasible.count(minimum),
+        }
+    return result
 
 
 def report(comparison: dict) -> dict:
     if comparison["state"] not in {"fixed", "evaluated"}:
         raise WorkspaceError(404, "report_not_found", "추천을 확정한 뒤 보고서를 볼 수 있습니다.")
     legacy = comparison["cv_unit"] == "normalized"
-    minimum, maximum = (0, 1) if legacy else (CD_MIN_NM, CD_MAX_NM)
     predicted = comparison["snapshot"]["cv_linewidth" if legacy else CD_COLUMN]
     target, tolerance = comparison["target"], comparison["tolerance"]
     provenance = comparison["prediction_snapshot"]["provenance"]["source_ref"]
@@ -60,7 +68,7 @@ def report(comparison: dict) -> dict:
             "target": {
                 "absolute_error_nm": number(abs(predicted - target)), "target_nm": number(target),
                 "predicted_nm": number(predicted), "tolerance_nm": number(tolerance),
-                "lower_nm": number(max(minimum, target - tolerance)), "upper_nm": number(min(maximum, target + tolerance)),
+                "lower_nm": number(max(0, target - tolerance) if legacy else target - tolerance), "upper_nm": number(min(1, target + tolerance) if legacy else target + tolerance),
                 "in_spec": abs(predicted - target) <= tolerance,
             },
             "lot4_matches": lot4_report(comparison.get("evaluation"), changes),

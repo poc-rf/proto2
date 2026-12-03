@@ -8,7 +8,7 @@ from uuid import uuid4
 from backend.errors import WorkspaceError
 from backend.ports import RecipeReader
 from backend.services import recommendation
-from src.pipelines.synthetic_cd import CD_COLUMN
+from src.pipelines.synthetic_cd import CD_COLUMN, exposure_groups
 
 
 EXAMPLE_TARGET = 42.4
@@ -100,7 +100,7 @@ class ComparisonWorkflow:
             raise WorkspaceError(422, "split_overlap", "Train과 Test의 레시피 ID가 겹칩니다.")
         # Pin a reference using IDs alone. Test LOT values are read after confirmation.
         test = min(test_refs, key=lambda recipe: recipe["recipe_id"], default=None)
-        eligible, calibration = recommendation.split_train([recipe["recipe_id"] for recipe in train])
+        eligible, calibration, holdout = recommendation.split_train([recipe["recipe_id"] for recipe in train])
         ranked = sorted(
             (recipe for recipe in train if recipe["recipe_id"] in eligible),
             key=lambda recipe: (abs(recipe["value"] - target), recipe["recipe_id"]),
@@ -117,7 +117,7 @@ class ComparisonWorkflow:
             "agent_tool": "recommend", "scores": scores, "eligible": [reference(row) for row in scores],
             "table": {"columns": [], "rows": []}, "test_recipe": test, "test_refs": test_refs,
             "target": target, "tolerance": tolerance, "question": question,
-            "calibration_ids": sorted(calibration),
+            "calibration_ids": sorted(calibration), "holdout_ids": sorted(holdout),
             "comparison_reply": [{
                 "text": f"목표 합성 CD {number(target)} nm에 가장 가까운 Train 시작 후보는 {ranked[0]['recipe_id']}입니다."
             }],
@@ -177,14 +177,16 @@ class ComparisonWorkflow:
             if self.data.version("train") != version:
                 raise WorkspaceError(409, "dataset_changed", "Train 데이터가 바뀌었습니다. 새 비교를 실행하세요.")
             _, seed = self.train_lot(updated["candidate"])
-            calibration = [
-                (recipe_id, self.data.history("train", recipe_id)[-1])
-                for recipe_id in updated.get("calibration_ids", [])
-            ]
+            calibration_ids = updated.get("calibration_ids", [])
+            holdout_ids = updated.get("holdout_ids", [])
+            fields = [CD_COLUMN, *(name for group in exposure_groups(seed) for name in group)]
+            samples = self.data.final_lots("train", sorted(set(calibration_ids + holdout_ids)), fields)
+            calibration = {recipe: samples[recipe] for recipe in calibration_ids if recipe in samples}
+            holdout = {recipe: samples[recipe] for recipe in holdout_ids if recipe in samples}
             if self.data.version("train") != version:
                 raise WorkspaceError(409, "dataset_changed", "Train 데이터가 검증 중 바뀌었습니다.")
             updated["validation"] = recommendation.validate(
-                updated["snapshot"], seed, updated["search"], calibration, updated["target"], updated["tolerance"]
+                updated["snapshot"], seed, updated["search"], calibration, holdout, updated["target"], updated["tolerance"]
             )
         if updated["test_recipe"]:
             updated = self.evaluate(updated)
@@ -219,20 +221,15 @@ class ComparisonWorkflow:
         evaluation["scores"] = [
             {
                 "matched": states.count("within"),
-                "total": len(states) - states.count("unavailable"),
+                "total": len(states),
                 "unavailable": states.count("unavailable"),
-                "percent": 100 * states.count("within") / (len(states) - states.count("unavailable"))
-                if any(state != "unavailable" for state in states) else None,
+                "percent": 100 * states.count("within") / len(states),
             }
             for states in zip(*matches)
         ]
-        evidence = {}
-        if validated := comparison.get("validation"):
-            modules = validated["modules"]
-            evidence["validation"] = {**validated, "modules": {
-                **modules, "conformal": recommendation.holdout_coverage(modules["conformal"], history),
-            }}
+        final = evaluation["scores"][-1] if evaluation["scores"] else None
+        evaluation["lot4_passed"] = final["matched"] * 10 >= final["total"] * 9 if final else None
         return {
-            **comparison, **evidence, "state": "evaluated", "evaluation": evaluation,
+            **comparison, "state": "evaluated", "evaluation": evaluation,
             "comparison_reply": [{"text": "고정한 추천과 Test의 네 LOT를 비교했습니다. 수치형 MV는 예측값의 ±10% 범위로 비교했습니다."}],
         }

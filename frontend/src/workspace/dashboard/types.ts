@@ -20,6 +20,8 @@ export interface ValidationStage {
   interval_nm?: string[] | null;
   coverage?: { covered: number; total: number } | null;
   calibration_count?: number;
+  holdout_count?: number;
+  target_relation?: "contained" | "overlap" | "disjoint";
 }
 export interface ParameterChange {
   parameter_key: string;
@@ -45,7 +47,7 @@ export interface Adjustments {
   optimal_count: number | null;
 }
 export type LotMatches =
-  | { status: "evaluated"; changed: LotScore; retained: LotScore; excluded: number }
+  | { status: "evaluated"; changed: LotScore; retained: LotScore; excluded: number; passed?: boolean | null }
   | { status: "not_evaluated" | "insufficient_history"; reason?: string };
 export interface ProgressPoint {
   trial: number;

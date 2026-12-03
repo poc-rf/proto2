@@ -171,8 +171,15 @@ function lot4MatchesPanel(matches: LotMatches | undefined, empty: string) {
     if (group.unavailable) row.append(node("small", "미평가 " + count.format(group.unavailable) + "개 포함"));
     card.append(row);
   }
-  if (matches.excluded)
-    card.append(node("p", "Test 전용 키 " + count.format(matches.excluded) + "개 제외", "result-note"));
+  if (matches.passed != null) {
+    const matched = matches.changed.matched + matches.retained.matched;
+    const total = matches.changed.total + matches.retained.total;
+    card.append(node("p", `전체 ${count.format(matched)} / ${count.format(total)}개 · ${matches.passed ? "통과" : "미달"} (90% 기준)`, "result-note"));
+  }
+  if (matches.excluded) {
+    const note = matches.passed == null ? "개 제외" : "개 · 전체 분모에 포함";
+    card.append(node("p", "미평가 " + count.format(matches.excluded) + note, "result-note"));
+  }
   return card;
 }
 

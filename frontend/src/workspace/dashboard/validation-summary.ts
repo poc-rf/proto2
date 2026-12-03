@@ -62,7 +62,7 @@ function physics(body: HTMLElement, stage: ValidationStage, recipe: Recommendati
 function conformal(body: HTMLElement, stage: ValidationStage, recipe: RecommendationReport) {
   const unit = recipe.cv_unit === "normalized" ? "" : " nm";
   if (stage.coverage) {
-    reading(body, unit ? "독립 시험 구간 내" : "선택한 Test LOT 구간 내", stage.coverage.covered + " / " + stage.coverage.total + "건");
+    reading(body, stage.holdout_count != null ? "독립 Train 시험 구간 내" : "선택한 Test LOT 구간 내", stage.coverage.covered + " / " + stage.coverage.total + "건");
   }
   const bounds = stage.interval_nm;
   if (
@@ -75,6 +75,10 @@ function conformal(body: HTMLElement, stage: ValidationStage, recipe: Recommenda
       cd(bounds[0]) === cd(bounds[1]) && compareNumbers(String(bounds[0]), String(bounds[1])) !== 0;
     const range = (sameDisplay ? bounds : bounds.map(cd)).join(" – ") + unit;
     stat(body, "예측구간", range, bounds.join(" – ") + unit);
+  }
+  if (stage.target_relation) {
+    const labels = { contained: "전체 포함", overlap: "일부 겹침", disjoint: "겹치지 않음" };
+    reading(body, "목표 허용범위와 관계", labels[stage.target_relation]);
   }
   const context = [observationLabel(stage)];
   if (stage.calibration_count != null) context.push("보정 " + stage.calibration_count + "건");

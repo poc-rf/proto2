@@ -8,16 +8,20 @@ from src.pipelines.synthetic_cd import CD_COLUMN, CD_MAX_NM, CD_MIN_NM, cd_chang
 
 RULE = "gp-bo-exposure-nm-v2"
 MODEL = "synthetic-cd-nm-v2"
-COVERAGE = 0.80
+CONFORMAL_POLICY = "train-lot4-conformal-v2"
+COVERAGE_PERCENT = 90
+MAX_EVIDENCE_RECIPES = 64
 STEPS = (-0.08, -0.04, -0.02, -0.01, 0.0, 0.01, 0.02, 0.04, 0.08)
 BUDGET = 20
 Point = tuple[float, float]
 
 
-def split_train(recipe_ids: list[str]) -> tuple[set[str], set[str]]:
+def split_train(recipe_ids: list[str]) -> tuple[set[str], set[str], set[str]]:
     ordered = sorted(set(recipe_ids), key=lambda recipe: sha256(recipe.encode()).digest())
-    count = max(0, min(len(ordered) - 1, max(4, len(ordered) // 2)))
-    return set(ordered[count:]), set(ordered[:count])
+    reserved = min(len(ordered) // 2, MAX_EVIDENCE_RECIPES)
+    holdout_count = max(1, reserved // 4) if reserved >= 2 else 0
+    calibration_end = reserved - holdout_count
+    return set(ordered[reserved:]), set(ordered[:calibration_end]), set(ordered[calibration_end:reserved])
 
 
 def kernel(left: Point, right: Point) -> float:
@@ -79,7 +83,7 @@ def proposal(seed: dict, target: float, tolerance: float) -> tuple[dict, dict]:
     best_point, best_cv, best_loss = origin, start, abs(start - target)
     best_trial = 0
     gp.observe(origin, best_loss)
-    trace = [{"trial": 0, "offsets": list(origin), "cv": start, "error": best_loss, "best_error": best_loss}]
+    trace = [{"trial": 0, "offsets": list(origin), "cv": start, "error": best_loss, "best_error": best_loss, "changed_keys": 0}]
     for trial in range(1, BUDGET + 1):
         if not candidates or best_loss <= tolerance:
             break
@@ -90,7 +94,11 @@ def proposal(seed: dict, target: float, tolerance: float) -> tuple[dict, dict]:
         gp.observe(point, error)
         if (error, sum(abs(offset) for offset in point)) < (best_loss, sum(abs(offset) for offset in best_point)):
             best_point, best_cv, best_loss, best_trial = point, cv, error, trial
-        trace.append({"trial": trial, "offsets": list(point), "cv": cv, "error": error, "best_error": best_loss})
+        changed_keys = sum(len(group) for offset, group in zip(point, groups, strict=True) if offset)
+        trace.append({
+            "trial": trial, "offsets": list(point), "cv": cv, "error": error,
+            "best_error": best_loss, "changed_keys": changed_keys,
+        })
 
     snapshot = {name: value for name, value in seed.items() if name != CD_COLUMN}
     changes = []
@@ -109,8 +117,13 @@ def check(key: str, passed: bool | None, message: str, **metadata) -> dict:
     return {"check_id": key, "status": status, "message": message, **metadata}
 
 
-def stage(item: dict, **details) -> dict:
-    return {"status": item["status"], "checks": [item], **details}
+def verdict(statuses) -> str:
+    values = set(statuses)
+    return "fail" if "fail" in values else "not_evaluated" if "not_evaluated" in values else "pass"
+
+
+def stage(*checks: dict, **details) -> dict:
+    return {"status": verdict(item["status"] for item in checks), "checks": list(checks), **details}
 
 
 def residual(lot: dict) -> float | None:
@@ -123,51 +136,67 @@ def residual(lot: dict) -> float | None:
         return None
 
 
-def holdout_coverage(stage_result: dict, history: list[dict]) -> dict:
-    if stage_result.get("radius_nm") is None:
-        return stage_result
-    radius = float(stage_result["radius_nm"])
-    errors = [error for lot in history if (error := residual(lot)) is not None]
-    return {**stage_result, "coverage": {
-        "covered": sum(error <= radius for error in errors), "total": len(errors),
-    }}
-
-
-def conformal(snapshot: dict, calibration: list[tuple[str, dict]], target: float, tolerance: float) -> dict:
-    residuals = [
-        (recipe, error) for recipe, lot in calibration if (error := residual(lot)) is not None
-    ]
-    count = len(residuals)
-    rank = (4 * (count + 1) + 4) // 5
+def conformal(
+    snapshot: dict, calibration: dict[str, dict], holdout: dict[str, dict], target: float, tolerance: float,
+) -> dict:
+    calibration_errors = {recipe: error for recipe, lot in calibration.items() if (error := residual(lot)) is not None}
+    holdout_errors = {recipe: error for recipe, lot in holdout.items() if (error := residual(lot)) is not None}
+    count = len(calibration_errors)
+    rank = (COVERAGE_PERCENT * (count + 1) + 99) // 100
     details = {
-        "calibration_count": count, "nominal_coverage": COVERAGE,
-        "observation_source": "synthetic", "calibration_recipe_ids": [recipe for recipe, _ in residuals],
+        "rule_version": CONFORMAL_POLICY, "model_version": MODEL, "policy_version": RULE,
+        "calibration_count": count, "calibration_recipe_ids": list(calibration_errors),
+        "holdout_count": len(holdout_errors), "holdout_recipe_ids": list(holdout_errors),
+        "nominal_coverage": COVERAGE_PERCENT / 100, "observation_source": "synthetic",
+        "quantile_rank": rank,
     }
+    if calibration.keys() & holdout.keys():
+        return stage(check("conformal_cohorts", None, "보정과 독립 시험의 레시피가 겹칩니다."), **details)
     if rank > count:
-        return stage(check("conformal_sample", None, "유한한 80% 구간에 필요한 Train 보정 레시피가 부족합니다."), **details)
-    radius = sorted(residual for _, residual in residuals)[rank - 1]
+        return stage(check("conformal_sample", None, "유한한 90% 예측구간에 필요한 보정 레시피가 부족합니다.",
+                           observed=str(count), criterion="최소 9개"), **details)
+
+    radius = sorted(calibration_errors.values())[rank - 1]
     center = snapshot[CD_COLUMN]
-    lower, upper = max(CD_MIN_NM, center - radius), min(CD_MAX_NM, center + radius)
-    contained = max(CD_MIN_NM, target - tolerance) <= lower <= upper <= min(CD_MAX_NM, target + tolerance)
+    lower, upper = center - radius, center + radius
+    target_low, target_high = target - tolerance, target + tolerance
+    relation = (
+        "contained" if target_low <= lower and upper <= target_high
+        else "disjoint" if upper < target_low or target_high < lower
+        else "overlap"
+    )
+    details.update(radius_nm=str(radius), interval_nm=[str(lower), str(upper)], target_relation=relation)
+    if not holdout_errors:
+        return stage(check("conformal_holdout", None, "독립 Train 시험에 사용할 관측 CD가 없습니다."), **details)
+
+    total = len(holdout_errors)
+    covered = sum(error <= radius for error in holdout_errors.values())
+    details["coverage"] = {"covered": covered, "total": total, "fraction": covered / total}
     return stage(
-        check("interval_within_target", contained, "80% 합성 CD 예측구간이 목표 허용 범위에 포함되는지 확인했습니다."),
-        radius_nm=str(radius), interval_nm=[str(lower), str(upper)], **details,
+        check(
+            "conformal_holdout", covered * 100 >= COVERAGE_PERCENT * total,
+            "독립 Train 시험 레시피의 실제 포함률을 확인했습니다.",
+            observed=f"{covered} / {total}개", criterion=f"{COVERAGE_PERCENT}% 이상",
+        ),
+        **details,
     )
 
 
 def validate(
-    snapshot: dict, seed: dict, evidence: dict, calibration: list[tuple[str, dict]],
+    snapshot: dict, seed: dict, evidence: dict, calibration: dict[str, dict], holdout: dict[str, dict],
     target: float, tolerance: float,
 ) -> dict:
     try:
-        replay = linewidth_nm(snapshot, exposure_groups(snapshot))
+        groups = exposure_groups(snapshot)
+        replay = linewidth_nm(snapshot, groups)
     except ValueError:
+        groups = ()
         replay = None
     round_trip = replay is not None and evidence["model"] == MODEL and abs(replay - snapshot[CD_COLUMN]) <= 1e-9
     expected = {name: value for name, value in seed.items() if name != CD_COLUMN}
     declared = {change["parameter_key"]: change for change in evidence["changes"]}
     actual = {name for name in expected if snapshot.get(name) != expected[name]}
-    adjustable = {name for group in exposure_groups(snapshot) for name in group} if replay is not None else set()
+    adjustable = {name for group in groups for name in group}
     grounded = (
         snapshot.keys() - {CD_COLUMN} == expected.keys()
         and actual == declared.keys()
@@ -175,16 +204,18 @@ def validate(
         and all(str(expected[name]) == declared[name]["before"] and str(snapshot[name]) == declared[name]["after"]
                 for name in actual)
     )
-    return {
-        "rule_version": RULE,
-        "modules": {
-            "grounding": stage(check("train_seed", grounded, "고정한 변경 목록을 Train 최종 LOT와 추천 설정에 대조했습니다.")),
-            "physics_round_trip": stage(
-                check("forward_replay", round_trip, "고정 MV에서 합성 노광 응답을 다시 계산해 추천 CD와 대조했습니다."),
-                recomputed_cd_nm=str(replay) if replay is not None else None, observation_source="synthetic",
-            ),
-            "conformal": conformal(snapshot, calibration, target, tolerance) if round_trip else stage(
-                check("forward_replay_required", None, "노광 응답 재계산이 일치해야 컨포멀 구간을 검증할 수 있습니다.")
-            ),
-        },
+    error = abs(replay - target) if replay is not None else None
+    modules = {
+        "grounding": stage(check("train_seed", grounded, "고정한 변경 목록을 Train 최종 LOT와 추천 설정에 대조했습니다.")),
+        "physics_round_trip": stage(
+            check("forward_replay", round_trip, "고정 MV에서 합성 노광 응답을 다시 계산해 추천 CD와 대조했습니다.",
+                  observed=str(replay) if replay is not None else None, criterion=str(snapshot[CD_COLUMN])),
+            check("target_tolerance", error <= tolerance if error is not None else None, "재계산 CD의 목표 오차를 확인했습니다.",
+                  observed=f"{error:.8g} nm" if error is not None else None, criterion=f"{tolerance:g} nm 이하"),
+            recomputed_cd_nm=str(replay) if replay is not None else None, observation_source="synthetic",
+        ),
+        "conformal": conformal(snapshot, calibration, holdout, target, tolerance) if round_trip else stage(
+            check("forward_replay_required", None, "노광 응답 재계산이 일치해야 컨포멀 구간을 검증할 수 있습니다.")
+        ),
     }
+    return {"rule_version": RULE, "status": verdict(item["status"] for item in modules.values()), "modules": modules}

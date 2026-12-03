@@ -10,9 +10,11 @@ from typing import TextIO, Union
 
 from pipelines.artifact_io import atomic_output_path
 from pipelines.pipeline import Pipeline
+from pipelines.synthetic_cd import exposure_groups
 
 MV_CATALOG = Path(__file__).resolve().parents[3] / "docs/display-photolithography-parameters.json"
-TUNED_MVS_PER_RECIPE = 12
+INITIAL_VARIATION_FRACTION = 0.04
+TUNING_FIELDS_PER_CHANNEL = 3
 DEFAULT_RAW_OUTPUT = Path("data/raw/generated.csv")
 
 
@@ -63,20 +65,37 @@ def write_csv(
     writer = csv.writer(output, lineterminator="\n")
     writer.writerow(("recipe_id", "lot_id", *mv_columns))
 
+    indices = {name: index for index, name in enumerate(mv_columns)}
+    dose, focus = (
+        tuple(indices[name] for name in group) for group in exposure_groups(mv_columns)
+    )
+    exposure = set(dose + focus)
+    other_indices = [index for index in range(len(mv_columns)) if index not in exposure]
+    variation_count = round(len(mv_columns) * INITIAL_VARIATION_FRACTION)
+    baseline = [rng.uniform(0.30, 0.70) for _ in mv_columns]
+
+    paired_fields = tuple(zip(dose, focus, strict=True))
+    tuning_groups = [
+        paired_fields[index:index + TUNING_FIELDS_PER_CHANNEL]
+        for index in range(0, len(paired_fields), TUNING_FIELDS_PER_CHANNEL)
+    ]
     for recipe_number in range(1, request.recipes + 1):
         recipe_id = f"{recipe_prefix}_{recipe_number:04d}"
-        settings = [rng.uniform(0.2, 0.8) for _ in mv_columns]
-        tuned_indices = rng.sample(range(len(mv_columns)), TUNED_MVS_PER_RECIPE)
-        responses = [(index, rng.choice((-1, 1))) for index in tuned_indices]
-        residual = rng.choice((-1, 1)) * rng.uniform(0.08, 0.20)
+        operating_point = baseline.copy()
+        for index in rng.sample(other_indices, variation_count):
+            operating_point[index] = rng.uniform(0.2, 0.8)
+        for group, offset in ((dose, rng.uniform(-0.11, 0.19)), (focus, rng.uniform(-0.04, 0.08))):
+            for index in group:
+                operating_point[index] += offset
 
+        fields = rng.choice(tuning_groups)
+        tuned_indices = [index for pair in fields for index in pair]
+        residual = rng.choice((-1, 1)) * rng.uniform(0.04, 0.10)
+        settings = operating_point.copy()
         for lot_number in range(1, request.lots_per_recipe + 1):
-            if lot_number > 1:
-                # In this local response model, each adjustment closes half the prior gap.
-                correction = residual / (2 * len(responses))
-                for index, direction in responses:
-                    settings[index] -= direction * correction
-                residual /= 2
+            for index in tuned_indices:
+                settings[index] = operating_point[index] + residual
+            residual /= 2
 
             lot_id = f"{recipe_id}_lot_{lot_number:04d}"
             writer.writerow((recipe_id, lot_id, *(f"{value:.6f}" for value in settings)))

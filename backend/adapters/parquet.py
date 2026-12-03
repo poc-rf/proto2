@@ -47,6 +47,14 @@ class RecipeData:
             raise missing_recipe()
         return table.sort_by("lot_id").to_pylist()
 
+    def final_lots(self, split: str, recipe_ids: list[str], columns: list[str]) -> dict[str, dict]:
+        if not recipe_ids:
+            return {}
+        table = parquet.read_table(
+            self.path(split), columns=["recipe_id", "lot_id", *columns], filters=[("recipe_id", "in", recipe_ids)]
+        )
+        return {row["recipe_id"]: row for row in table.sort_by("lot_id").to_pylist()}
+
     def targets(self, split: str) -> list[dict]:
         table = parquet.read_table(self.path(split), columns=["recipe_id", "lot_id", CD_COLUMN])
         ordered = table.sort_by("lot_id")
