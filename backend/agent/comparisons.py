@@ -8,7 +8,7 @@ from uuid import uuid4
 from backend.errors import WorkspaceError
 from backend.ports import RecipeReader
 from backend.services import recommendation
-from src.pipelines.synthetic_cd import CD_COLUMN, exposure_groups
+from pipelines.synthetic_cd import CD_COLUMN, exposure_groups
 
 
 EXAMPLE_TARGET = 42.4

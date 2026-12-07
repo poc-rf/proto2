@@ -4,7 +4,7 @@ from hashlib import sha256
 from math import erfc, exp, fsum, isfinite, pi, sqrt
 
 from backend.errors import WorkspaceError
-from src.pipelines.synthetic_cd import CD_COLUMN, CD_MAX_NM, CD_MIN_NM, cd_change_nm, exposure_groups, linewidth_nm
+from pipelines.synthetic_cd import CD_COLUMN, CD_MAX_NM, CD_MIN_NM, cd_change_nm, exposure_groups, linewidth_nm
 
 RULE = "gp-bo-exposure-nm-v2"
 MODEL = "synthetic-cd-nm-v2"

@@ -8,7 +8,7 @@ from pyarrow import parquet
 
 from backend.adapters.dataset_sheet import DATASET_FILES
 from backend.errors import missing_recipe
-from src.pipelines.synthetic_cd import CD_COLUMN
+from pipelines.synthetic_cd import CD_COLUMN
 
 
 @dataclass(frozen=True)

@@ -28,9 +28,9 @@ class DataSerializationTests(unittest.TestCase):
 
     def test_cli_creates_the_default_processed_output(self):
         self.csv_file("lot.csv", "recipe_id,mv_pressure\n001,25\n")
-        src = Path(__file__).resolve().parents[2] / "src"
+        project_root = Path(__file__).resolve().parents[2]
         env = {**os.environ, "PYTHONPATH": os.pathsep.join(
-            filter(None, (str(src), os.environ.get("PYTHONPATH")))
+            filter(None, (str(project_root), os.environ.get("PYTHONPATH")))
         )}
         result = subprocess.run(
             [sys.executable, "-m", "pipelines.cli", "data_serialization", "data/raw"],

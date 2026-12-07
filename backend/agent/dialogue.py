@@ -8,7 +8,7 @@ from backend.agent.comparisons import EXAMPLE_QUERY, ComparisonWorkflow, timesta
 from backend.errors import ProviderError, WorkspaceError
 from backend.settings import get_settings
 from backend.ports import DatasetResolver, ResponseSelector, WorkspaceStore
-from src.pipelines.synthetic_cd import CD_MAX_NM, CD_MIN_NM
+from pipelines.synthetic_cd import CD_MAX_NM, CD_MIN_NM
 
 
 INSTRUCTIONS = """You are the photolithography recipe analysis agent. Reply in the user's language.

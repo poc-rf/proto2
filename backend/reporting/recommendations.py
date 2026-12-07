@@ -2,7 +2,7 @@
 
 from backend.agent.comparisons import number
 from backend.errors import WorkspaceError
-from src.pipelines.synthetic_cd import CD_COLUMN
+from pipelines.synthetic_cd import CD_COLUMN
 
 
 def lot4_report(evaluation: dict | None, changes: list[dict]) -> dict:

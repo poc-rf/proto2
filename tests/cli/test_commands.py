@@ -16,9 +16,9 @@ class CommandTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.workdir = Path(directory.name)
-        src = Path(__file__).resolve().parents[2] / "src"
+        project_root = Path(__file__).resolve().parents[2]
         self.env = {**os.environ, "PYTHONPATH": os.pathsep.join(
-            filter(None, (str(src), os.environ.get("PYTHONPATH")))
+            filter(None, (str(project_root), os.environ.get("PYTHONPATH")))
         )}
 
     def run_cli(self, *args):

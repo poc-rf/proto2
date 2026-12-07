@@ -12,7 +12,7 @@ from pipelines.artifact_io import atomic_output_path
 from pipelines.pipeline import Pipeline
 from pipelines.synthetic_cd import exposure_groups
 
-MV_CATALOG = Path(__file__).resolve().parents[3] / "docs/display-photolithography-parameters.json"
+MV_CATALOG = Path(__file__).resolve().parents[2] / "docs/display-photolithography-parameters.json"
 INITIAL_VARIATION_FRACTION = 0.04
 TUNING_FIELDS_PER_CHANNEL = 3
 DEFAULT_RAW_OUTPUT = Path("data/raw/generated.csv")

@@ -8,7 +8,7 @@ from fastapi import APIRouter
 
 from backend.adapters.dataset_catalog import DEFAULT_ID, DatasetCatalog
 from backend.agent.comparisons import EXAMPLE_QUERY
-from src.pipelines.synthetic_cd import CD_COLUMN
+from pipelines.synthetic_cd import CD_COLUMN
 
 
 def routes(catalog: DatasetCatalog, frontend: Path) -> APIRouter:

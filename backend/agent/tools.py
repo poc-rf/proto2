@@ -9,7 +9,7 @@ from backend.agent.comparisons import ComparisonWorkflow
 from backend.errors import missing_recipe
 from backend.ports import WorkspaceStore
 from backend.reporting.recommendations import report, saved_reports, validation_summary
-from src.pipelines.synthetic_cd import CD_COLUMN, CD_MAX_NM, CD_MIN_NM, CD_SPAN_NM
+from pipelines.synthetic_cd import CD_COLUMN, CD_MAX_NM, CD_MIN_NM, CD_SPAN_NM
 
 
 class ToolArguments(BaseModel):
