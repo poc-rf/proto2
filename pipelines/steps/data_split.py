@@ -1,12 +1,11 @@
 """Partition a synthesized dataset without splitting any recipe across outputs."""
 
-import os
 from dataclasses import dataclass
 from math import ceil
+from os import link
 from pathlib import Path
 from random import Random
 from tempfile import TemporaryDirectory
-from typing import Tuple
 
 from pipelines.pipeline import Pipeline
 from pipelines.steps.data_synthesis import DEFAULT_CV_OUTPUT
@@ -41,35 +40,15 @@ class DatasetSplitResult:
 def validate_request(request: DatasetSplitRequest) -> DatasetSplitRequest:
     if not 0 < request.test_fraction < 1:
         raise ValueError("test fraction must be greater than 0 and less than 1")
+    if (request.output_directory / ".split-current").exists():
+        raise ValueError("choose a new output directory for this dataset")
     for name in (TRAIN_FILENAME, TEST_FILENAME):
         output = request.output_directory / name
         if output.resolve() == request.source.resolve():
             raise ValueError("split outputs must be separate from the source dataset")
-        if output.is_symlink() or (output.exists() and not output.is_file()):
-            raise ValueError(f"output must be a regular file: {output}")
+        if output.is_symlink() or output.exists():
+            raise ValueError(f"split output already exists: {output}; choose a new output directory")
     return request
-
-
-def publish_split(staging: Path, outputs: Tuple[Path, Path]) -> None:
-    backups = {}
-    for index, output in enumerate(outputs):
-        if output.exists():
-            backup = staging / f".previous-{index}"
-            os.link(output, backup)
-            backups[output] = backup
-
-    published = []
-    try:
-        for output in outputs:
-            (staging / output.name).replace(output)
-            published.append(output)
-    except OSError:
-        for output in reversed(published):
-            if output in backups:
-                backups[output].replace(output)
-            else:
-                output.unlink()
-        raise
 
 
 def split_dataset(request: DatasetSplitRequest) -> DatasetSplitResult:
@@ -119,7 +98,12 @@ def split_dataset(request: DatasetSplitRequest) -> DatasetSplitResult:
                         if test_batch.num_rows:
                             test_writer.write_batch(test_batch)
                             test_rows += test_batch.num_rows
-            publish_split(staging, (train_path, test_path))
+            link(staging / train_path.name, train_path)
+            try:
+                link(staging / test_path.name, test_path)
+            except OSError:
+                train_path.unlink()
+                raise
 
     return DatasetSplitResult(
         train=DatasetPartition(train_path, len(recipes) - test_count, train_rows),
