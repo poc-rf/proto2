@@ -5,6 +5,7 @@
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "build": "pnpm run typecheck && node build.mts",
+    "serve": "python3 -m http.server 4188 --bind 127.0.0.1 --directory dist",
     "test": "pnpm run build && node --test tests/*.test.cjs",
     "lint": "cd .. && eslint --config frontend/eslint.config.mjs frontend/src frontend/build.mts frontend/eslint.config.mjs frontend/tests",
     "generate:types": "node build.mts --generate-types",

@@ -14,8 +14,8 @@ export interface RequestOptions {
   errorMessage?: string;
 }
 
-const marker = document.querySelector<HTMLMetaElement>('meta[name="recipeforge-api"]');
-const connected = /^https?:$/.test(location.protocol) && marker?.content === "/api";
+declare const RECIPEFORGE_API_ORIGIN: string;
+const connected = /^https?:$/.test(location.protocol);
 function randomUUID(): string {
   if (crypto.randomUUID) return crypto.randomUUID();
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -120,7 +120,8 @@ async function request<T = unknown>(
     errorMessage = "요청을 처리하지 못했습니다.",
   }: RequestOptions = {},
 ): Promise<T> {
-  const response = await fetch(path, {
+  const url = path.startsWith("/api/") ? new URL(path, RECIPEFORGE_API_ORIGIN) : path;
+  const response = await fetch(url, {
     method,
     signal,
     cache: method === "GET" ? "no-store" : "default",
@@ -130,6 +131,7 @@ async function request<T = unknown>(
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (response.status === 204) return undefined as T;
   const type = response.headers.get("content-type") || "";
   if (stream && response.ok && /^application\/x-ndjson(?:;|$)/i.test(type)) {
     return (await readStream(response, stream, errorMessage)) as T;

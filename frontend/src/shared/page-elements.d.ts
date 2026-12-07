@@ -106,6 +106,10 @@ export interface PageElements {
   "stage-context": "span";
   "stage-heading": "h1";
   "start-example": "button";
+  "thread-delete-description": "p";
+  "thread-delete-dialog": "dialog";
+  "thread-delete-heading": "h3";
+  "thread-delete-name": "strong";
   "thread-list": "div";
   "threads": "section";
   "tolerance": "input";

@@ -4,6 +4,8 @@ import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
+from fcntl import LOCK_EX, flock
+from hashlib import sha256
 from pathlib import Path
 
 
@@ -34,6 +36,21 @@ class Records:
         rows = self.db.execute("SELECT body FROM records WHERE kind=? ORDER BY rowid DESC", (kind,))
         return [json.loads(body) for (body,) in rows]
 
+    def delete_conversation(self, cid: str) -> None:
+        comparisons = self.db.execute(
+            "SELECT key FROM records WHERE kind='comparison' AND json_extract(body, '$.conversation_id')=?",
+            (cid,),
+        ).fetchall()
+        for comparison_id, in comparisons:
+            self.db.execute("DELETE FROM records WHERE kind='comparison' AND key=?", (comparison_id,))
+            self.db.executemany(
+                "DELETE FROM records WHERE kind=?",
+                [(f"comparison:{comparison_id}:{action}",) for action in ("candidate", "confirmation", "evaluation")],
+            )
+        self.db.execute("DELETE FROM records WHERE kind=?", (f"message:{cid}",))
+        self.db.execute("DELETE FROM records WHERE kind='conversation' AND key=?", (cid,))
+        # Keep the create request marker so a delayed retry cannot recreate the conversation.
+
     def replay(self, scope: str, command: dict) -> dict | None:
         record = self.get(scope, command["request_id"])
         if record is None:
@@ -49,6 +66,16 @@ class Records:
 class Store:
     def __init__(self, path: Path):
         self.path = path
+
+    @contextmanager
+    def message_execution(self, cid: str, request_id: str) -> Iterator[None]:
+        # Bound the number of lock files while making concurrent requests for the same ID share a receipt.
+        stripe = sha256(f"{cid}\0{request_id}".encode()).hexdigest()[:3]
+        root = self.path.with_suffix(self.path.suffix + ".locks")
+        root.mkdir(parents=True, exist_ok=True)
+        with (root / stripe).open("a") as lock:
+            flock(lock, LOCK_EX)
+            yield
 
     @contextmanager
     def transaction(self, write: bool = False) -> Iterator[Records]:

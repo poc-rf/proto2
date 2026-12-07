@@ -1,47 +1,71 @@
 """FastAPI routes for comparison state changes and source evidence."""
 
-from typing import Literal
-
 from fastapi import APIRouter
 
 from backend.a2ui import surfaces
 from backend.adapters.dataset_catalog import DatasetCatalog
 from backend.adapters.storage import Store
-from backend.agent.comparison_commands import apply_command, verify_revision
-from backend.agent.comparisons import ComparisonWorkflow
+from backend.workspace.commands import apply_command, verify_revision
+from backend.workspace.comparisons import ComparisonWorkflow
 from backend.errors import missing_recipe
-from backend.http.comparisons.commands import ComparisonCommand
+from backend.http.comparisons.commands import ConfirmRecommendation, SelectComparisonRecipe
+from backend.http.comparisons.responses import ComparisonResponse, RankedRecipe, SourceDetails, SourceRecord
+from backend.http.contracts import Items
+from backend.http.errors import error_responses
+from backend.http.workspace_responses import ComparisonValidation
 from backend.http.comparisons.presentation import present, sources
-from backend.reporting.recommendations import report
+from backend.workspace.reports import report
 
 
 def routes(store: Store, catalog: DatasetCatalog) -> APIRouter:
-    router = APIRouter(prefix="/api")
+    router = APIRouter(prefix="/api/comparisons", tags=["Comparisons"], responses=error_responses(404, 422))
 
-    def selected_workflow(comparison: dict) -> ComparisonWorkflow:
-        data, _ = catalog.resolve(comparison.get("dataset_selection"))
-        return ComparisonWorkflow(data)
+    def saved_sources(comparison: dict, reference_index: int | None) -> dict:
+        def read_lot(recipe: dict) -> tuple[dict, dict]:
+            selection = (comparison.get("dataset_selection") or {}).get("train")
+            data = catalog.original_train(selection, recipe["recipe_version"])
+            return ComparisonWorkflow(data).train_lot(recipe)
 
-    @router.get("/comparisons/{cid}")
+        return sources(comparison, reference_index, read_lot)
+
+    @router.get(
+        "/{cid}", response_model=ComparisonResponse, response_model_exclude_unset=True,
+        summary="Read a comparison at its current workflow state",
+    )
     def get_comparison(cid: str) -> dict:
         with store.transaction() as records:
             return present(records.require("comparison", cid))
 
-    @router.get("/comparisons/{cid}/details/{view}")
-    def details(cid: str, view: Literal["sources", "ranking"], revision: int, reference_index: int | None = None) -> dict:
+    def comparison_at_revision(cid: str, revision: int) -> dict:
         with store.transaction() as records:
             comparison = records.require("comparison", cid)
         verify_revision(comparison, revision)
-        if view == "ranking":
-            return {"items": comparison.get("scores", [])}
-        return sources(selected_workflow(comparison), comparison, reference_index)
+        return comparison
 
-    @router.get("/comparisons/{cid}/source-record")
+    @router.get(
+        "/{cid}/details/ranking", response_model=Items[RankedRecipe], responses=error_responses(409, 422),
+        summary="Read the ranked Train candidates at a known revision",
+    )
+    def ranking(cid: str, revision: int) -> dict:
+        return {"items": comparison_at_revision(cid, revision).get("scores", [])}
+
+    @router.get(
+        "/{cid}/details/sources", response_model=SourceDetails, response_model_exclude_unset=True,
+        responses=error_responses(409, 422), summary="Browse or inspect a Train source at a known revision",
+    )
+    def source_details(cid: str, revision: int, reference_index: int | None = None) -> dict:
+        comparison = comparison_at_revision(cid, revision)
+        return saved_sources(comparison, reference_index)
+
+    @router.get(
+        "/{cid}/source-record", response_model=SourceRecord, responses=error_responses(409, 422),
+        summary="Read provenance and value for an original source cell",
+    )
     def source_record(cid: str, source_ref: str, source_record: int, reference_index: int | None = None) -> dict:
         with store.transaction() as records:
             comparison = records.require("comparison", cid)
         if reference_index is not None:
-            table = sources(selected_workflow(comparison), comparison, reference_index)["table"]
+            table = saved_sources(comparison, reference_index)["table"]
         else:
             table = comparison.get("evaluation", comparison["table"])
         for index, column in enumerate(table["columns"]):
@@ -61,11 +85,33 @@ def routes(store: Store, catalog: DatasetCatalog) -> APIRouter:
                     }
         raise missing_recipe()
 
-    @router.post("/comparisons/{cid}/{action}")
-    def change(cid: str, action: Literal["candidate", "confirmation", "evaluation"], payload: ComparisonCommand) -> dict:
-        return present(apply_command(store, selected_workflow, cid, action, payload.model_dump()))
+    @router.post(
+        "/{cid}/candidate", response_model=ComparisonResponse, response_model_exclude_unset=True,
+        responses=error_responses(409, 422), summary="Generate a recommendation for a previously saved ranked comparison",
+    )
+    def select_candidate(cid: str, payload: SelectComparisonRecipe) -> dict:
+        return present(apply_command(store, catalog.resolve, cid, "candidate", payload.model_dump()))
 
-    @router.get("/comparisons/{cid}/validation")
+    @router.post(
+        "/{cid}/confirmation", response_model=ComparisonResponse, response_model_exclude_unset=True,
+        responses=error_responses(409, 422), summary="Continue a previously saved recommendation through validation and Test evaluation",
+    )
+    def confirm(cid: str, payload: ConfirmRecommendation) -> dict:
+        # Keep the stored request shape so existing request IDs still replay.
+        body = {**payload.model_dump(), "recipe_id": None, "recipe_version": None}
+        return present(apply_command(store, catalog.resolve, cid, "confirmation", body))
+
+    @router.post(
+        "/{cid}/evaluation", response_model=ComparisonResponse, response_model_exclude_unset=True,
+        responses=error_responses(409, 422), summary="Evaluate a confirmed recommendation against a selected Test recipe",
+    )
+    def evaluate(cid: str, payload: SelectComparisonRecipe) -> dict:
+        return present(apply_command(store, catalog.resolve, cid, "evaluation", payload.model_dump()))
+
+    @router.get(
+        "/{cid}/validation", response_model=ComparisonValidation, response_model_exclude_unset=True,
+        summary="Read validation evidence for a confirmed recommendation",
+    )
     def validation(cid: str) -> dict:
         with store.transaction() as records:
             result = report(records.require("comparison", cid))

@@ -4,6 +4,38 @@
 .drawer-head strong { font-size: 15px; font-weight: 600; color: var(--strong); }
 .drawer-head .tip { left: auto; right: calc(100% + 2px); }
 .entry { display: grid; align-content: center; gap: 6px; width: 100%; min-height: 64px; text-align: left; padding: 12px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font-size: 14px; font-weight: 600; }
+.thread-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.thread-row .entry { min-height: 44px; }
+.thread-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread-delete.icon-button { width: 44px; min-height: 44px; }
+.thread-delete.icon-button:hover:enabled, .thread-delete.icon-button:focus-visible { color: var(--danger); }
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  .thread-row:not(:hover):not(:has(:focus-visible)) .thread-delete {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+.thread-feedback { margin: 4px 8px; color: var(--muted); font-size: 13px; }
+.thread-feedback[role="alert"] { color: var(--danger); }
+.thread-delete-dialog {
+  width: min(324px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 4px 12px #273b5929;
+}
+.thread-delete-dialog::backdrop { background: #273b5959; }
+.thread-delete-dialog .panel-title { margin: 0; font-size: 15px; }
+.thread-delete-dialog p { margin: 8px 0 16px; color: var(--muted); font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.thread-delete-dialog strong { color: var(--strong); }
+.thread-delete-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.thread-delete-actions button { min-width: 64px; min-height: 44px; }
+.thread-delete-confirm.action { background: var(--danger); border-color: var(--danger); }
+.thread-delete-confirm.action:hover:enabled { background: color-mix(in srgb, var(--danger) 86%, black); }
+
 .entry small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
 .entry:hover { background: var(--soft); }
 .entry[aria-current="true"] { background: var(--selected); color: var(--action-hover); font-weight: 650; }

@@ -1,6 +1,6 @@
 """Project saved comparisons into dashboard and validation reports."""
 
-from backend.agent.comparisons import number
+from backend.workspace.comparisons import number
 from backend.errors import WorkspaceError
 from pipelines.synthetic_cd import CD_COLUMN
 

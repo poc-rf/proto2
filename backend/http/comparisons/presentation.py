@@ -1,7 +1,9 @@
 """Render saved comparison states and source selections for the web client."""
 
+from collections.abc import Callable
+
 from backend.a2ui import surfaces
-from backend.agent.comparisons import ComparisonWorkflow, reference, table
+from backend.workspace.comparisons import reference, table
 from backend.errors import missing_recipe
 
 
@@ -32,7 +34,7 @@ def present(comparison: dict) -> dict:
         )
     return result
 
-def sources(workflow: ComparisonWorkflow, comparison: dict, index: int | None) -> dict:
+def sources(comparison: dict, index: int | None, read_lot: Callable[[dict], tuple[dict, dict]]) -> dict:
     refs = comparison.get("references") or [reference(score) for score in comparison.get("scores", [])]
     surface = f"sources_{comparison['comparison_id']}_{comparison['revision']}"
     if not refs:
@@ -48,7 +50,7 @@ def sources(workflow: ComparisonWorkflow, comparison: dict, index: int | None) -
         }
     if not 0 <= index < len(refs):
         raise missing_recipe()
-    col, lot = workflow.train_lot(refs[index])
+    col, lot = read_lot(refs[index])
     source = table([col], [lot])
     return {
         "table": source,

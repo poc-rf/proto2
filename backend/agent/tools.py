@@ -5,11 +5,13 @@ from typing import Callable, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from backend.agent.comparisons import ComparisonWorkflow
-from backend.errors import missing_recipe
+from backend.agent.conditions import RecommendationConditions
+from backend.agent.questions import RecommendationQuestion
+from backend.workspace.comparisons import ComparisonWorkflow
+from backend.errors import WorkspaceError, missing_recipe
 from backend.ports import WorkspaceStore
-from backend.reporting.recommendations import report, saved_reports, validation_summary
-from pipelines.synthetic_cd import CD_COLUMN, CD_MAX_NM, CD_MIN_NM, CD_SPAN_NM
+from backend.workspace.reports import report, saved_reports, validation_summary
+from pipelines.synthetic_cd import CD_COLUMN
 
 
 class ToolArguments(BaseModel):
@@ -31,16 +33,12 @@ class HistoryArguments(ToolArguments):
 
 
 class RecommendationArguments(ToolArguments):
-    target: float = Field(ge=CD_MIN_NM, le=CD_MAX_NM, description="Target CD in nm")
-    tolerance: float = Field(ge=0, le=CD_SPAN_NM, description="CD tolerance in nm")
+    target: float | None = Field(description="Model interpretation of target CD in nm, or null if missing.")
+    tolerance: float | None = Field(description="Model interpretation of CD tolerance in nm, or null if missing.")
 
 
 class CompareArguments(ToolArguments):
     recipe_ids: list[str] = Field(min_length=1, max_length=8)
-
-
-class GoalArguments(ToolArguments):
-    prompt: str = Field(min_length=1, max_length=240)
 
 
 @dataclass
@@ -50,9 +48,14 @@ class ToolContext:
     request_id: str
     question: str
     store: WorkspaceStore
+    conditions: RecommendationConditions = field(default_factory=RecommendationConditions)
     displayed_report: dict | None = None
     comparisons: list[dict] = field(default_factory=list)
-    questions: list[str] = field(default_factory=list)
+    pending_question: RecommendationQuestion | None = None
+
+    def ask(self, question: RecommendationQuestion) -> dict:
+        self.pending_question = question
+        return {"status": "awaiting_user", "field": question.field, "prompt": question.prompt}
 
 
 Arguments = TypeVar("Arguments", bound=ToolArguments)
@@ -80,13 +83,16 @@ class FunctionTool(Generic[Arguments]):
     def execute(self, context: ToolContext, arguments: str) -> dict:
         try:
             return self.run(context, self.arguments.model_validate_json(arguments))
-        except (ValidationError, ValueError, FileNotFoundError) as error:
-            return {"error": str(error)[:500]}
+        except WorkspaceError:
+            raise
+        except ValidationError as error:
+            raise WorkspaceError(502, "invalid_tool_arguments", "모델이 도구 호출 형식을 잘못 보냈습니다.") from error
+        except ValueError as error:
+            raise WorkspaceError(422, "invalid_tool_input", str(error)) from error
 
 
-def ask_recipe_goal(context: ToolContext, args: GoalArguments) -> dict:
-    context.questions.append(args.prompt)
-    return {"status": "awaiting_user", "prompt": args.prompt}
+def ask_recipe_goal(context: ToolContext, _args: ToolArguments) -> dict:
+    return recommend_and_evaluate(context, RecommendationArguments(target=None, tolerance=None))
 
 
 def dataset_summary(context: ToolContext, args: DatasetArguments) -> dict:
@@ -113,12 +119,26 @@ def recipe_history(context: ToolContext, args: HistoryArguments) -> dict:
     return {"split": args.split, "recipe_id": args.recipe_id, "lots": lots}
 
 
-def rank_recipes(context: ToolContext, args: RecommendationArguments) -> dict:
-    result = context.workflow.rank(
-        context.conversation_id, context.request_id, args.target, args.tolerance, context.question,
+def recommend_and_evaluate(context: ToolContext, _args: RecommendationArguments) -> dict:
+    target, tolerance = context.conditions.target, context.conditions.tolerance
+    if target is None:
+        return context.ask(RecommendationQuestion("target", tolerance=tolerance))
+    if tolerance is None:
+        return context.ask(RecommendationQuestion("tolerance", target=target))
+    result = context.workflow.start_recommendation(
+        context.conversation_id, context.request_id, target, tolerance, context.question,
     )
     context.comparisons.append(result)
-    return {"comparison_id": result["comparison_id"], "scores": result["scores"][:8], "unit": "nm"}
+    evaluation = result["evaluation"]
+    return {
+        "comparison_id": result["comparison_id"], "state": result["state"],
+        "candidate": result["candidate"], "predicted_cd_nm": result["prediction_snapshot"]["cd_nm"]["value"],
+        "target_cd_nm": result["target"], "tolerance_nm": result["tolerance"],
+        "scores": result["scores"][:8], "unit": "nm",
+        "test_recipe": result["test_recipe"],
+        "test_lot4": evaluation["scores"][-1] if evaluation["scores"] else None,
+        "test_lot4_passed": evaluation["lot4_passed"], "validation_status": result["validation"]["status"],
+    }
 
 
 def compare_train_recipes(context: ToolContext, args: CompareArguments) -> dict:
@@ -161,8 +181,8 @@ def read_validation_summary(context: ToolContext, _args: ToolArguments) -> dict:
 
 TOOLS = (
     FunctionTool(
-        "ask_recipe_goal", "Ask the user for a CD target in nm when missing.",
-        GoalArguments, ask_recipe_goal,
+        "ask_recipe_goal", "Ask for the target CD when neither target nor tolerance is known. Otherwise use rank_recipes with null for the missing value.",
+        ToolArguments, ask_recipe_goal,
     ),
     FunctionTool(
         "dataset_summary", "List IDs and count recipes in Train or Test.", DatasetArguments, dataset_summary,
@@ -177,8 +197,9 @@ TOOLS = (
     ),
     FunctionTool(
         "rank_recipes",
-        "Rank Train lot4 seeds for a CD target and tolerance in nm. The app resolves the holdout dataset.",
-        RecommendationArguments, rank_recipes,
+        "Prepare a GP-BO recommendation for a target CD in nm using the closest eligible Train LOT4 recipe. "
+        "Pass null for any missing condition to ask the user. Evaluate against Test only when both are provided.",
+        RecommendationArguments, recommend_and_evaluate,
     ),
     FunctionTool(
         "compare_train_recipes", "Open the evaluation grid with up to eight Train recipe lot4 records.",

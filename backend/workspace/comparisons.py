@@ -3,17 +3,18 @@
 import json
 from datetime import datetime, timezone
 from hashlib import sha256
+import re
 from uuid import uuid4
 
 from backend.errors import WorkspaceError
 from backend.ports import RecipeReader
-from backend.services import recommendation
+from backend.workspace import recommendation
 from pipelines.synthetic_cd import CD_COLUMN, exposure_groups
 
 
 EXAMPLE_TARGET = 42.4
-EXAMPLE_TOLERANCE = 0.2
-EXAMPLE_QUERY = f"목표 합성 CD {EXAMPLE_TARGET:g} nm, 허용오차 ±{EXAMPLE_TOLERANCE:g} nm로 Train 레시피를 추천해줘."
+EXAMPLE_TOLERANCE_NM = 0.2
+EXAMPLE_QUERY = f"목표 합성 CD {EXAMPLE_TARGET:g} nm, 허용오차 ±{EXAMPLE_TOLERANCE_NM:g} nm로 Train 레시피를 추천해줘."
 
 
 def timestamp() -> str:
@@ -98,7 +99,7 @@ class ComparisonWorkflow:
         test_refs = self.data.recipe_refs("test")
         if {recipe["recipe_id"] for recipe in test_refs} & {recipe["recipe_id"] for recipe in self.data.recipe_refs("train")}:
             raise WorkspaceError(422, "split_overlap", "Train과 Test의 레시피 ID가 겹칩니다.")
-        # Pin a reference using IDs alone. Test LOT values are read after confirmation.
+        # Pin a reference using IDs alone. Test LOT values are read after the recommendation is fixed.
         test = min(test_refs, key=lambda recipe: recipe["recipe_id"], default=None)
         eligible, calibration, holdout = recommendation.split_train([recipe["recipe_id"] for recipe in train])
         ranked = sorted(
@@ -123,11 +124,29 @@ class ComparisonWorkflow:
             }],
         }
 
-    def example(self, conversation: str, request: str) -> dict:
-        ranked = self.rank(conversation, request, EXAMPLE_TARGET, EXAMPLE_TOLERANCE, EXAMPLE_QUERY)
+    def start_recommendation(
+        self, conversation: str, request: str, target: float, tolerance: float,
+        question: str,
+    ) -> dict:
+        ranked = self.rank(conversation, request, target, tolerance, question)
         if not ranked["test_recipe"]:
-            raise WorkspaceError(422, "empty_test", "예시를 평가할 Test 레시피가 없습니다.")
-        return ranked
+            raise WorkspaceError(422, "empty_test", "평가에 사용할 Test 레시피가 없습니다.")
+        proposed = self.propose(ranked, ranked["eligible"][0])
+        result = self.confirm(proposed)
+        predicted = result["prediction_snapshot"]["cd_nm"]["value"]
+        test_recipe = result["test_recipe"]["recipe_id"]
+        summary = f"추천 합성 CD {number(predicted)} nm를 Test 레시피 {test_recipe}의 네 LOT와 비교했습니다."
+        evaluation = result["evaluation"]
+        if evaluation["scores"]:
+            match_percent = evaluation["scores"][-1]["percent"]
+            verdict = "통과" if evaluation["lot4_passed"] else "미달"
+            summary += f" LOT4 MV 일치율은 {number(match_percent)}%로 90% 기준 {verdict}입니다."
+        return {**result, "comparison_reply": [{"text": summary}]}
+
+    def example(self, conversation: str, request: str) -> dict:
+        return self.start_recommendation(
+            conversation, request, EXAMPLE_TARGET, EXAMPLE_TOLERANCE_NM, EXAMPLE_QUERY,
+        )
 
     def train_lot(self, recipe: dict) -> tuple[dict, dict]:
         if self.data.version("train") != recipe["recipe_version"]:
@@ -198,11 +217,19 @@ class ComparisonWorkflow:
             raise WorkspaceError(409, "test_required", "추천을 준비할 때 Test 레시피를 지정하세요.")
         if self.data.version("test") != recipe["recipe_version"]:
             raise WorkspaceError(409, "dataset_changed", "Test 데이터가 바뀌었습니다. 새 비교를 실행하세요.")
-        history = self.data.history("test", recipe["recipe_id"])
-        if len(history) != 4:
-            raise WorkspaceError(422, "invalid_history", "Test 레시피에는 정확히 네 LOT가 필요합니다.")
+        rows = self.data.history("test", recipe["recipe_id"])
+        lots = {}
+        for row in rows:
+            lot_id = row["lot_id"]
+            suffix = re.search(r"[0-9]+$", lot_id) if isinstance(lot_id, str) else None
+            lot_number = suffix[0].lstrip("0") if suffix else ""
+            lots[lot_number] = row
+        lot_numbers = ("1", "2", "3", "4")
+        if len(rows) != len(lot_numbers) or lots.keys() != set(lot_numbers):
+            raise WorkspaceError(422, "invalid_history", "Test 레시피에는 LOT 1부터 4까지 각각 하나씩 필요합니다.")
         if self.data.version("test") != recipe["recipe_version"]:
             raise WorkspaceError(409, "dataset_changed", "Test 데이터가 조회 중 바뀌었습니다.")
+        history = [lots[number] for number in lot_numbers]
         evaluation = table(
             [column("test", recipe, row, i, "history") for i, row in enumerate(history, start=1)]
             + comparison["table"]["columns"],

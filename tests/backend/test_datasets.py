@@ -1,15 +1,17 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import pyarrow as pa
 from pyarrow import parquet
 
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from backend.adapters.dataset_sheet import Lot, read_sheet
-from backend.http.datasets import routes
+from backend.adapters.parquet import RecipeData
+from backend.app import create_app
+from backend.errors import WorkspaceError
 
 
 class DatasetSheetTests(unittest.TestCase):
@@ -55,8 +57,7 @@ class DatasetSheetTests(unittest.TestCase):
             pa.table({"recipe_id": ["held-out"], "lot_id": ["lot-1"], "mv": [3.0]}),
             self.path.with_name("data_test.parquet"),
         )
-        app = FastAPI()
-        app.include_router(routes(self.path.parent))
+        app = create_app(self.path.parent, self.path.parent / "workspace.sqlite3")
         with TestClient(app) as client:
             train = client.get("/api/datasets/train/catalog")
             self.assertEqual(train.status_code, 200, train.text)
@@ -73,3 +74,65 @@ class DatasetSheetTests(unittest.TestCase):
             self.assertEqual(client.get("/api/datasets/test", params={"recipe_id": "a/b + c"}).status_code, 404)
             self.assertEqual(client.get("/api/datasets/train", params={"recipe_id": "a/b"}).status_code, 404)
             self.assertEqual(len(client.get("/api/datasets/train").json()["lots"]), 4)
+
+
+class RecipeSnapshotTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.reader = RecipeData(self.directory)
+
+    def write(self, path, recipe):
+        parquet.write_table(pa.table({"recipe_id": [recipe], "lot_id": ["lot1"], "cd_nm": [42.0]}), path)
+
+    def test_legacy_dataset_pointer_keeps_partial_flat_updates_out_of_api(self):
+        version = "a" * 32
+        saved = self.directory / ".split-versions" / version
+        saved.mkdir(parents=True)
+        (self.directory / ".split-current").write_text(version + "\n")
+        for split in ("train", "test"):
+            path = self.reader.path(split)
+            self.write(saved / path.name, split + "-old")
+            self.write(path, split + ("-new" if split == "train" else "-old"))
+        with TestClient(create_app(self.directory, self.directory / "workspace.sqlite3")) as client:
+            listing = client.get("/api/scenarios")
+            self.assertEqual(listing.status_code, 200, listing.text)
+            for split in ("train", "test"):
+                catalog = client.get(f"/api/datasets/{split}/catalog")
+                self.assertEqual(catalog.json()["recipes"], [split + "-old"])
+
+    def test_atomic_replacement_cannot_pair_old_rows_with_new_hash(self):
+        path = self.reader.path("train")
+        next_file = self.directory / "next.parquet"
+        self.write(path, "old")
+        self.write(next_file, "new")
+        old_version = self.reader.version("train")
+        self.write(self.reader.path("test"), "test")
+        snapshot = RecipeData.snapshot(self.directory)
+        original = parquet.read_table
+
+        def read_then_replace(source, **kwargs):
+            next_file.replace(path)
+            return original(source, **kwargs)
+
+        with patch.object(parquet, "read_table", read_then_replace):
+            self.assertEqual(self.reader.recipe_refs("train"), [
+                {"recipe_id": "old", "recipe_version": old_version},
+            ])
+        self.assertEqual(self.reader.recipe_refs("train")[0]["recipe_id"], "new")
+        with self.assertRaises(WorkspaceError) as error:
+            snapshot.targets("train")
+        self.assertEqual(error.exception.code, "dataset_changed")
+
+    def test_final_lot_rules_skip_cd_missing_on_the_latest_lot(self):
+        parquet.write_table(pa.table({
+            "recipe_id": ["incomplete", "incomplete", "complete", "complete"],
+            "lot_id": ["lot2", "lot10", "lot2", "lot10"],
+            "cd_nm": [41., None, 40., 42.],
+        }), self.reader.path("train"))
+        self.assertEqual([lot["lot_id"] for lot in self.reader.history("train", "incomplete")], ["lot2", "lot10"])
+        ranked = self.reader.targets("train")
+        self.assertEqual([(item["recipe_id"], item["lot_id"], item["value"]) for item in ranked],
+                         [("complete", "lot10", 42.)])
+        final = self.reader.final_lots("train", ["complete", "incomplete"], ["cd_nm"])
+        self.assertEqual(final["complete"]["lot_id"], "lot10")
+        self.assertIsNone(final["incomplete"]["cd_nm"])

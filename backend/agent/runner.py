@@ -65,7 +65,11 @@ def respond(
             seen_calls.add(call_id)
             context.append({"type": "function_call", "name": name, "call_id": call_id, "arguments": arguments})
             tool = registry.get(name)
-            output = tool.execute(tools, arguments) if tool else {"error": "Unknown function"}
+            if tool is None:
+                raise ProviderError()
+            output = tool.execute(tools, arguments)
+            if tools.pending_question and not tools.comparisons:
+                return tools.pending_question.prompt
             outputs.append({
                 "type": "function_call_output",
                 "call_id": call_id,

@@ -84,7 +84,11 @@ export interface ChatRecord extends ConversationSummary {
     updated_at?: string;
   }[];
   question_id?: string | null;
-  question?: { field?: string } | null;
+  question?: {
+    field?: "target" | "tolerance" | "test";
+    target?: number | null;
+    tolerance?: number | null;
+  } | null;
   message?: string;
   comparison_input?: { agent_tool?: string } | null;
   comparison_request_id?: string | null;

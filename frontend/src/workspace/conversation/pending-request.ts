@@ -1,4 +1,4 @@
-import type { MessageCommand, RecipeRef, ScenarioRef } from "./contracts";
+import type { ChatRecord, MessageCommand, RecipeRef, ScenarioRef } from "./contracts";
 import type { ModelRef } from "../../settings/contracts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -47,4 +47,42 @@ export function readPendingRequest(serialized: string | null): MessageCommand | 
   if (!serialized) return null;
   const value: unknown = JSON.parse(serialized);
   return isPendingCommand(value) ? value : null;
+}
+
+
+function pendingKey(conversationId: string) {
+  return "recipeforge.pending." + conversationId;
+}
+
+export function persistPendingRequest(conversationId: string | null | undefined, body?: MessageCommand) {
+  if (!conversationId) return;
+  try {
+    const key = pendingKey(conversationId);
+    if (body) sessionStorage.setItem(key, JSON.stringify(body));
+    else sessionStorage.removeItem(key);
+  } catch {
+    // Network retries still work in memory when tab storage is unavailable.
+  }
+}
+
+export function recoverPendingRequest(record: ChatRecord): MessageCommand | null {
+  let body: MessageCommand | null;
+  try {
+    body = readPendingRequest(sessionStorage.getItem(pendingKey(record.conversation_id)));
+  } catch {
+    return null;
+  }
+  if (!body || body.expected_revision === undefined) return null;
+
+  const confirmation = record.confirmation_request;
+  const result = record.comparisons?.some(item => item.comparison_request_id === record.comparison_request_id);
+  const waitingForResult =
+    record.revision === body.expected_revision + 1 &&
+    ((record.state === "ready" && record.comparison_input?.agent_tool && !result) ||
+      (confirmation?.request_id === body.request_id &&
+        record.comparisons?.some(item => item.comparison_id === confirmation.comparison_id && item.state === "proposed")));
+
+  if (record.revision === body.expected_revision || waitingForResult) return body;
+  persistPendingRequest(record.conversation_id);
+  return null;
 }

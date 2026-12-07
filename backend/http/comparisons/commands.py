@@ -2,10 +2,12 @@
 
 from pydantic import Field
 
-from backend.http.conversations.commands import Command
+from backend.http.conversations.commands import Command, RecipeRef
 
 
-class ComparisonCommand(Command):
+class ConfirmRecommendation(Command):
     expected_revision: int = Field(ge=1)
-    recipe_id: str | None = None
-    recipe_version: str | None = None
+
+
+class SelectComparisonRecipe(ConfirmRecommendation, RecipeRef):
+    pass

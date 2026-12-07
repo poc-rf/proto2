@@ -171,8 +171,7 @@ interface GalleryEntry {
   }
   async function load() {
     const runtime = window.recipeforgeRuntime;
-    const catalog = runtime.connected ? "/api/ui-library" : "/components/catalog.json";
-    const { items: entries } = await runtime.request<{ items: GalleryEntry[] }>(catalog);
+    const { items: entries } = await runtime.request<{ items: GalleryEntry[] }>("/components/catalog.json");
     categoryLink("", "전체", entries.length);
     for (const entry of entries)
       if (!categories.has(entry.category)) categories.set(entry.category, entry.category);

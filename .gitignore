@@ -10,3 +10,12 @@ node_modules/
 /frontend/test-results/
 
 /.proto2/
+/.venv/
+__pycache__/
+
+# Legacy dataset metadata and temporary split output.
+/data/**/.split-current
+/data/**/.split-versions/
+/data/**/.data-split-*/
+
+/data/report/

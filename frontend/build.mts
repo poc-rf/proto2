@@ -56,8 +56,16 @@ if (process.argv.includes("--generate-types")) {
   process.exit(0);
 }
 
+const apiOrigin = new URL(process.env.PROTO2_API_ORIGIN ?? "http://127.0.0.1:4187");
+if (!["http:", "https:"].includes(apiOrigin.protocol) ||
+    apiOrigin.href !== apiOrigin.origin + "/") {
+  throw new Error("PROTO2_API_ORIGIN must be an HTTP(S) origin without a path, query, or credentials.");
+}
 await rm(output, { recursive: true, force: true });
 await cp(assets, output, { recursive: true });
+await mkdir(path.join(output, "workspace"), { recursive: true });
+await copyFile(path.join(output, "index.html"), path.join(output, "workspace/index.html"));
+await copyFile(path.join(output, "index.html"), path.join(output, "prototype.html"));
 await mkdir(path.join(output, "licenses"), { recursive: true });
 // Publish the exact schema implemented by the offline renderer alongside the bundle.
 const sdk = path.dirname(fileURLToPath(import.meta.resolve("@a2ui/web_core/v1_0")));
@@ -70,6 +78,7 @@ const banner = "// Generated from frontend/src by esbuild.";
 await build({
   absWorkingDir: root,
   entryPoints: Object.fromEntries(entries),
+  define: { RECIPEFORGE_API_ORIGIN: JSON.stringify(apiOrigin.origin) },
   bundle: true,
   format: "iife",
   target: "es2022",

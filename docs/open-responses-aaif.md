@@ -35,7 +35,7 @@ FastAPI 작업실은 모델 제공자의 `POST /responses`를 호출한다. `GET
 | `dataset_summary` | 지정한 Train 또는 Test의 레시피 ID와 개수를 조회한다. |
 | `search_parameters` | 지정한 분할에서 MV·CV 이름을 검색한다. |
 | `recipe_history` | Train 레시피의 LOT 이력에서 요청한 파라미터만 조회한다. |
-| `rank_recipes` | 합성 CV 목표·허용오차로 Train 후보를 정렬한다. 시작 후보를 선택하면 서버에서 GP-BO를 실행한다. |
+| `rank_recipes` | 목표 합성 CD로 가장 가까운 Train 후보에서 GP-BO를 실행하고 검증과 Test 평가까지 완료한다. 도구 인자는 모델의 해석을 전달한다. 서버는 사용자가 입력한 값과 저장된 확인 조건을 사용하며, 빠진 값은 입력창으로 묻는다. 두 값이 모두 확인된 뒤 추천을 실행한다. |
 | `compare_train_recipes` | Train 레시피의 최종 LOT를 평가표에 표시한다. |
 
-새 도구는 `tools.py`에서 입력 모델과 핸들러를 만들고 `TOOLS`에 등록한다. 서버가 `ToolContext`를 연결하므로 모델은 파일 경로나 대화 ID를 도구 인자로 지정할 필요가 없다. [실행 루프](../backend/agent/runner.py)는 `function_call.arguments`를 등록한 스키마로 검증하고, 해당 `call_id`를 유지한 `function_call_output`을 다음 요청으로 돌려보낸다. 추천 확정과 Test 이력 평가는 작업실의 별도 API에서 처리한다.
+새 도구는 `tools.py`에서 입력 모델과 핸들러를 만들고 `TOOLS`에 등록한다. 서버가 `ToolContext`를 연결하므로 모델은 파일 경로나 대화 ID를 도구 인자로 지정할 필요가 없다. [실행 루프](../backend/agent/runner.py)는 `function_call.arguments`를 등록한 스키마로 검증하고, 해당 `call_id`를 유지한 `function_call_output`을 다음 요청으로 돌려보낸다. 새 추천의 Test 평가는 동일한 모델 도구 호출 안에서 처리한다.

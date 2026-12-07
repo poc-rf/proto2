@@ -7,6 +7,7 @@ const wideAgent = matchMedia("(min-width: 1100px)");
 const chatInput = byId("chat-input");
 const chatScroll = byId("chat-scroll");
 const referencePicker = byId("reference-options");
+const deleteDialog = byId("thread-delete-dialog");
 let returnFromAgent: HTMLElement = agentToggle;
 
 const attachButton = byId("attach-button");
@@ -71,7 +72,7 @@ agentDrawer.oncancel = (event) => {
 };
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !byId("threads").hidden) {
+  if (event.key === "Escape" && !deleteDialog.open && !threads.hidden) {
     event.preventDefault();
     closeThreads(true);
   }
@@ -80,6 +81,7 @@ const threads = byId("threads");
 const historyButton = byId("menu");
 
 function closeThreads(returnFocus = false) {
+  if (deleteDialog.open) deleteDialog.close();
   threads.hidden = true;
   historyButton.setAttribute("aria-expanded", "false");
   if (returnFocus) historyButton.focus({ preventScroll: true });
@@ -197,7 +199,12 @@ appMenu.onclick = (event) => {
   launcher.focus();
   navigate("work");
 };
-const shell = { openAgentForMessage, closeAgent, closeThreads };
+function showTestEvaluation() {
+  closeAgent(false);
+  navigate("work");
+}
+
+const shell = { openAgentForMessage, closeAgent, closeThreads, showTestEvaluation };
 declare global {
   interface Window {
     recipeforgeShell: typeof shell;

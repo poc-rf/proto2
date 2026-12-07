@@ -260,8 +260,7 @@ interface SourceRecord {
       const updated = await requestComparison(id, path, body);
       if (valid() && activeComparison.accept(updated)) {
         if (updated.state === "evaluated") {
-          if (el("agent-drawer").matches(":modal")) el("close-agent").click();
-          el("stage-heading").focus({ preventScroll: true });
+          window.recipeforgeShell.showTestEvaluation();
         } else {
           requestAnimationFrame(() => {
             if (activeComparison.current === updated)
@@ -425,10 +424,11 @@ interface SourceRecord {
         note("후보 입력 화면을 불러올 수 없습니다. 대화 이력에서 다시 열어 주세요.");
       }
     } else if (result.state === "fixed" && result.test_recipe && !result.agent_tool) {
+      const selection = result.test_recipe;
       const evaluate = node("button", "Test 셋 이력과 비교");
       evaluate.type = "button";
       evaluate.className = "action";
-      evaluate.onclick = () => submit(result, "/evaluation");
+      evaluate.onclick = () => submit(result, "/evaluation", selection);
       actions.append(evaluate);
     }
     if (followEnd)
